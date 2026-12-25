@@ -74,8 +74,8 @@ label.f input{flex:1;font:600 18px Figtree,sans-serif;background:none;border:0;c
 {
 const LOOKS=window.LOOKS;
 const TAGS=[['','Wszystkie'],['praca','Do pracy'],['wieczor','Wyjście'],['chlodno','Na chłód'],['luz','Na luzie']];
-const SCENE={praca:'a bright, neutral modern office interior',wieczor:'an elegant, softly lit restaurant interior in the evening',chlodno:'a quiet city street with bare trees on an overcast day',luz:'a bright, cosy living room with daylight'};
-const MODEL='gemini-nano-banana-3',API='https://generativelanguage.googleapis.com/v1beta/models/'+MODEL;
+// Serwer trzyma klucz Google i pilnuje limitu zdjęć (kod: serwer/worker.js).
+const SERWER=window.SERWER||'https://przymierzalnia.wojpiorkowski.workers.dev';
 const el=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const zl=v=>v.toFixed(2).replace('.',',').replace(/(\d)(?=\d{3},)/,'$1\u00a0')+'\u00a0zł';
@@ -85,11 +85,11 @@ const shop=u=>u.startsWith('M:')?'Mohito':'Lancerto';
 
 // ---- ustawienia w tej przeglądarce
 const LS={get:k=>{try{return localStorage.getItem('przymierzalnia_'+k)||''}catch{return ''}},set:(k,v)=>{try{localStorage.setItem('przymierzalnia_'+k,v)}catch{}}};
-let key=LS.get('klucz'),sex=LS.get('plec'),agree=LS.get('zgoda')==='1',tag='',P=[],R={},RUN={},FAIL={},Q=[],M={},err='';
+let on=true,sex=LS.get('plec'),agree=LS.get('zgoda')==='1',tag='',P=[],R={},RUN={},FAIL={},Q=[],M={},err='';
 try{M=JSON.parse(LS.get('wymiary')||'{}')}catch{}
-// Klucz z linku (#klucz=…): zapamiętaj i od razu usuń z paska adresu. Część po # nie trafia na serwer.
-const takeKey=()=>{const m=location.hash.match(/^#klucz=(.+)$/);if(!m)return;try{key=decodeURIComponent(m[1]).trim();LS.set('klucz',key)}catch{}history.replaceState(null,'',location.pathname+location.search+'#start')};
-takeKey();
+// Starsza wersja trzymała klucz w linku i w przeglądarce. Usuwamy go z obu miejsc.
+const dropKey=()=>{if(/^#(klucz=|ustawienia$)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#start')};
+dropKey();try{localStorage.removeItem('przymierzalnia_klucz')}catch{}
 
 let db=null;
 const openDb=()=>new Promise(r=>{try{const q=indexedDB.open('przymierzalnia-goscie',1);q.onupgradeneeded=()=>{q.result.createObjectStore('foto',{keyPath:'id'});q.result.createObjectStore('wynik',{keyPath:'id'})};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
@@ -120,15 +120,16 @@ const ready=()=>enough()&&agree&&!!sex;
 
 // ---- generowanie
 const b64=blob=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.onerror=j;f.readAsDataURL(blob)});
-const part=async blob=>({inlineData:{mimeType:'image/jpeg',data:await b64(blob)}});
 const refs=()=>{const t=P.filter(p=>p.kind==='twarz').slice(0,3),s=P.filter(p=>p.kind==='sylwetka').slice(0,2);return [...t,...s]};
-const prompt=(l,k)=>`Create one photorealistic full-length photo of the adult person shown in the first ${k} reference images. All ${k} images show the same person. Keep the identity exactly: the same face, facial features, hair colour and hairstyle, facial hair, glasses if worn, skin tone, age, body shape and proportions. Do not beautify, slim down or make younger.
-The last reference image is a product board that shows garments only. Dress the person in exactly these garments, copying colour, fabric, cut, collar, buttons and shoe model precisely: ${l.en}. Ignore any people, hands or other clothes visible on the board, and ignore the clothes in the personal photos.
-Standing relaxed, facing the camera, natural expression, whole body from head to shoes visible with a little space above the head and below the shoes. Setting: ${SCENE[l.tag]}, slightly out of focus. Natural light, 50mm lens, realistic fabric and skin. One person only, no text, no logos, no watermark.`;
+const OFF='Generator zdjęć jest chwilowo wyłączony. Daj znać osobie, która udostępniła Ci stronę.';
 class Info extends Error{}
 function explain(st,j){
- const m=((j&&j.error&&j.error.message)||'').toLowerCase(),r=JSON.stringify(j||'');
- if(/API_KEY_INVALID|api key not valid|api key expired|leaked/i.test(r)||st===401||st===403)return 'Klucz do generatora nie działa. Poproś o nowy link osobę, która udostępniła Ci stronę.';
+ const m=((j&&j.error&&j.error.message)||'').toLowerCase(),r=JSON.stringify(j||''),own=j&&j.blad;
+ if(own==='limit_dzien')return 'Na dziś skończył się wspólny limit zdjęć. Wróć jutro, wtedy dokończysz brakujące.';
+ if(own==='limit_osoba')return 'Na dziś to już wszystkie Twoje zdjęcia. Wróć jutro, wtedy dokończysz brakujące.';
+ if(own==='zdjecia'||own==='rozmiar')return 'Serwer nie przyjął Twoich zdjęć. Usuń je i dodaj jeszcze raz.';
+ if(own==='klucz')return OFF;
+ if(/API_KEY_INVALID|api key not valid|api key expired|leaked/i.test(r)||st===401||st===403)return OFF;
  if(st===402||/credit|billing|prepay|spend/.test(m))return 'Skończyły się środki na generowanie zdjęć. Daj znać osobie, która udostępniła Ci stronę.';
  if(st===429)return 'Generator jest teraz zajęty. Odczekaj minutę i spróbuj jeszcze raz.';
  if(st>=500)return 'Generator Google chwilowo nie odpowiada. Spróbuj jeszcze raz za chwilę.';
@@ -141,14 +142,13 @@ async function make(l,wait=3){
  RUN[l.id]=Date.now();delete FAIL[l.id];show(l);
  const stop=new AbortController(),t=setTimeout(()=>stop.abort(),360000);
  try{
-  const ph=refs(),board=await(await fetch('img/'+l.id+'-rzeczy.jpg')).blob();
-  const parts=[{text:prompt(l,ph.length)}];for(const p of ph)parts.push(await part(p.blob));parts.push(await part(board));
-  const ask=()=>fetch(API+':generateContent',{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig:{aspectRatio:'2:3',imageSize:'2K'}}})});
+  const body=(await Promise.all(refs().map(p=>b64(p.blob)))).join('\n');
+  const ask=()=>fetch(SERWER+'/zdjecie?look='+l.id,{method:'POST',signal:stop.signal,body});
   let res=await ask();
   // 429 to limit na minutę: takie próby nie kosztują, więc czekamy i ponawiamy.
   while(res.status===429&&wait-->0){const again=await res.clone().json().catch(()=>null);if(/Skończyły/.test(explain(429,again)))break;await new Promise(z=>setTimeout(z,PAUSE));res=await ask()}
   const j=await res.json().catch(()=>null);
-  if(!res.ok){if(![400,429,500,503].includes(res.status)||/API_KEY/.test(JSON.stringify(j)))out='stop';throw new Info(explain(res.status,j))}
+  if(!res.ok){if(![400,429,500,502,503].includes(res.status)||/API_KEY|"klucz"|"zdjecia"/.test(JSON.stringify(j)))out='stop';throw new Info(explain(res.status,j))}
   const img=((((j||{}).candidates||[])[0]||{}).content||{parts:[]}).parts?.filter(p=>p.inlineData&&!p.thought).pop();
   if(!img)throw new Info('Generator nie zrobił zdjęcia, zwykle dlatego, że nie przyjął któregoś z Twoich zdjęć. Spróbuj jeszcze raz albo zmień zdjęcia.');
   const raw=await(await fetch('data:'+img.inlineData.mimeType+';base64,'+img.inlineData.data)).blob(),{blob}=await shrink(raw,2000,.9);
@@ -201,36 +201,31 @@ function sizeM(t){
 const sizeText=(l,t)=>{const s=(l.sex==='k'?sizeK:sizeM)(t);return s===''?'':Array.isArray(s)?`<a href="#wymiary">Podaj: ${F[s[0]][0].toLowerCase()}</a>`:`<span class="size">Rozmiar ok. ${s}</span>`};
 
 // ---- ekrany
-const dalej=()=>!key?'Brak klucza, otwórz link od znajomego':!enough()?'Dodaj 2 zdjęcia twarzy i 1 sylwetki':!sex?'Wybierz stylizacje':!agree?'Zaznacz zgodę':missing().length?`Stwórz moje zdjęcia (${missing().length})`:'Pokaż moje stylizacje';
+const dalej=()=>!on?'Generator jest chwilowo wyłączony':!enough()?'Dodaj 2 zdjęcia twarzy i 1 sylwetki':!sex?'Wybierz stylizacje':!agree?'Zaznacz zgodę':missing().length?`Stwórz moje zdjęcia (${missing().length})`:'Pokaż moje stylizacje';
 const head=(t,back,me=true)=>`<header><a class="icon" href="#${back}" aria-label="Wstecz" style="text-decoration:none">‹</a><b>${t}</b>${me&&face()?`<a href="#zdjecia" aria-label="Twoje zdjęcia" class="icon"><img class="me" src="${face().url}" alt=""></a>`:'<span class="icon"></span>'}</header>`;
-const card=l=>`<a class="look" data-card="${l.id}" href="#${l.id}"><img src="${R[l.id]?R[l.id].url:`img/${l.id}-model.jpg`}" width="782" height="1172" ${R[l.id]?'':'loading="lazy"'} alt=""${key&&!R[l.id]?' style="opacity:.45"':''}>${RUN[l.id]?'<em>Tworzę…</em>':Q.includes(l)?'<em>W kolejce</em>':FAIL[l.id]&&!R[l.id]?'<em>Nie udało się</em>':''}<div><b>${l.name}</b><small>${l.sub}</small><strong>${zl(sum(l))}</strong></div></a>`;
+const card=l=>`<a class="look" data-card="${l.id}" href="#${l.id}"><img src="${R[l.id]?R[l.id].url:`img/${l.id}-model.jpg`}" width="782" height="1172" ${R[l.id]?'':'loading="lazy"'} alt=""${on&&!R[l.id]?' style="opacity:.45"':''}>${RUN[l.id]?'<em>Tworzę…</em>':Q.includes(l)?'<em>W kolejce</em>':FAIL[l.id]&&!R[l.id]?'<em>Nie udało się</em>':''}<div><b>${l.name}</b><small>${l.sub}</small><strong>${zl(sum(l))}</strong></div></a>`;
 function bar(){
- if(!key)return '<p>Tak wyglądają stylizacje na modelach AI. Aby zobaczyć w nich siebie, otwórz link, który dostałeś lub dostałaś od znajomego.</p>';
- const a=LOOKS.filter(l=>l.sex===sex),ok=a.filter(l=>R[l.id]).length,on=a.some(l=>RUN[l.id]||Q.includes(l)),f=a.map(l=>FAIL[l.id]).find(Boolean),left=a.length-ok;
- if(on)return `<p><b>Tworzę Twoje zdjęcia: ${ok} z ${a.length}</b></p><progress max="${a.length}" value="${ok}"></progress><p class="soft">Zwykle trwa to kilka minut. Nie zamykaj strony i nie wygaszaj telefonu. Gotowe zdjęcia możesz już oglądać, a w międzyczasie <a href="#wymiary">podaj wymiary</a>, żeby zobaczyć rozmiary.</p>`;
+ if(!on)return '<p>'+OFF+' Na razie możesz obejrzeć stylizacje na modelach AI.</p>';
+ const a=LOOKS.filter(l=>l.sex===sex),ok=a.filter(l=>R[l.id]).length,going=a.some(l=>RUN[l.id]||Q.includes(l)),f=a.map(l=>FAIL[l.id]).find(Boolean),left=a.length-ok;
+ if(going)return `<p><b>Tworzę Twoje zdjęcia: ${ok} z ${a.length}</b></p><progress max="${a.length}" value="${ok}"></progress><p class="soft">Zwykle trwa to kilka minut. Nie zamykaj strony i nie wygaszaj telefonu. Gotowe zdjęcia możesz już oglądać, a w międzyczasie <a href="#wymiary">podaj wymiary</a>, żeby zobaczyć rozmiary.</p>`;
  if(left)return `<p><b>${ok?`Gotowe ${ok} z ${a.length}`:'Nie masz jeszcze zdjęć w tej galerii'}</b></p>${f?`<p class="err">${esc(f)}</p>`:''}<button class="main" data-all>${ok?`Dokończ brakujące (${left})`:`Stwórz moje zdjęcia (${left})`}</button>`;
  return '<p><b>Wszystkie zdjęcia gotowe.</b> Dotknij stylizacji, żeby zobaczyć ceny i linki do sklepu.</p>';
 }
 const V={
- start:()=>`<div class="hero"><div><h1>Zobacz się w ubraniach, zanim je kupisz</h1><p class="soft">Dodaj kilka swoich zdjęć, a AI pokaże Cię od razu w 12 stylizacjach. Pod każdym zdjęciem znajdziesz ceny i linki do sklepu.</p></div><div class="trio">${['d-camel','klasyka','d-plisa'].map(i=>`<img src="img/${i}-model.jpg" alt="Stylizacja: ${LOOKS.find(l=>l.id===i).name}">`).join('')}</div></div><div class="dock">${ready()?'<a class="main" href="#stylizacje">Moje stylizacje</a><a class="second" href="#zdjecia">Zmień zdjęcia</a>':key?'<a class="main" href="#zdjecia">Dodaj swoje zdjęcia</a><a class="second" href="#ustawienia">Ustawienia</a>':'<a class="main" href="#stylizacje">Obejrzyj stylizacje</a><a class="second" href="#ustawienia">Ustawienia</a>'}</div>`,
+ start:()=>`<div class="hero"><div><h1>Zobacz się w ubraniach, zanim je kupisz</h1><p class="soft">Dodaj kilka swoich zdjęć, a AI pokaże Cię od razu w 12 stylizacjach. Pod każdym zdjęciem znajdziesz ceny i linki do sklepu.</p></div><div class="trio">${['d-camel','klasyka','d-plisa'].map(i=>`<img src="img/${i}-model.jpg" alt="Stylizacja: ${LOOKS.find(l=>l.id===i).name}">`).join('')}</div></div><div class="dock">${ready()?'<a class="main" href="#stylizacje">Moje stylizacje</a><a class="second" href="#zdjecia">Zmień zdjęcia</a>':on?'<a class="main" href="#zdjecia">Dodaj swoje zdjęcia</a>':'<a class="main" href="#stylizacje">Obejrzyj stylizacje</a>'}</div>`,
  zdjecia:()=>head('Twoje zdjęcia',ready()?'stylizacje':'start',false)+`<h1>Pokaż, jak wyglądasz</h1><p class="soft">Od 3 do 8 zdjęć, na których jesteś tylko Ty. Dobre światło, bez okularów przeciwsłonecznych i czapki.</p>
  <ul class="need"><li class="${n('twarz')>=2?'ok':''}"><b>Twarz ${n('twarz')} z 2</b><small>z przodu i lekko z boku</small></li><li class="${n('sylwetka')>=1?'ok':''}"><b>Sylwetka ${n('sylwetka')} z 1</b><small>od głowy do butów</small></li></ul>
  <div class="shots">${P.map((p,i)=>`<div class="shot"><img src="${p.url}" alt="Zdjęcie ${i+1}">${p.warn?`<em>${p.warn}</em>`:''}<button class="x" data-del="${i}" aria-label="Usuń zdjęcie ${i+1}"><i>×</i></button><button class="kind" data-kind="${i}" aria-label="Zmień rodzaj zdjęcia ${i+1}, teraz ${p.kind}" style="width:100%">${p.kind==='twarz'?'Twarz':'Sylwetka'} ⇄</button></div>`).join('')}${P.length<8?`<label class="shot add"><span>+<br>Dodaj zdjęcia</span><input id="pliki" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>`:''}</div>
  <p class="err" role="status" style="margin-top:10px"></p><small>Dotknij napisu na zdjęciu, aby zmienić „Twarz” na „Sylwetka”.</small>
  <h2>Które stylizacje?</h2><div class="seg" role="group" aria-label="Galeria"><button data-sex="k" aria-pressed="${sex==='k'}">Damskie</button><button data-sex="m" aria-pressed="${sex==='m'}">Męskie</button></div>
- <label class="check"><input type="checkbox" id="zgoda" ${agree?'checked':''}><span>Mam co najmniej 18 lat i to są moje zdjęcia. Zgadzam się, aby strona wysłała je do Google w celu stworzenia moich zdjęć w ubraniach.</span></label>
- <p><small>Zdjęcia i wyniki są zapisane tylko w tej przeglądarce. Do Google trafiają dopiero po dotknięciu przycisku na dole. Osoba, która udostępniła Ci stronę, ich nie widzi.</small></p>
+ <label class="check"><input type="checkbox" id="zgoda" ${agree?'checked':''}><span>Mam co najmniej 18 lat i to są moje zdjęcia. Zgadzam się, aby strona wysłała je przez swój serwer do Google w celu stworzenia moich zdjęć w ubraniach.</span></label>
+ <p><small>Zdjęcia i wyniki są zapisane tylko w tej przeglądarce. Wysyłamy je dopiero po dotknięciu przycisku na dole, a nasz serwer ich nie zapisuje.</small></p>
  ${P.length||Object.keys(R).length?'<button class="second" data-wipe style="margin:0">Usuń z tej przeglądarki moje zdjęcia i wyniki</button>':''}
- <div class="dock"><button class="main" id="dalej" data-all ${ready()&&key?'':'disabled'}>${dalej()}</button></div>`,
+ <div class="dock"><button class="main" id="dalej" data-all ${ready()&&on?'':'disabled'}>${dalej()}</button></div>`,
  wymiary:()=>head('Wymiary','zdjecia')+`<h1>Jaki rozmiar nosisz?</h1><p class="soft">Z tego liczę orientacyjny rozmiar każdej rzeczy. Możesz to pominąć.</p><div class="seg" role="group" aria-label="Rozmiarówka"><button data-sex="k" aria-pressed="${sex!=='m'}">Damska</button><button data-sex="m" aria-pressed="${sex==='m'}">Męska</button></div><div class="fields">${FIELDS[sex||'k'].map(k=>`<label class="f">${F[k][0]}<span><input data-m="${k}" inputmode="decimal" autocomplete="off">cm</span></label>`).join('')}</div><p class="err" role="status" style="margin-top:12px"></p><div class="dock"><button class="main" data-back>Gotowe</button></div>`,
- stylizacje:()=>head('Stylizacje','start')+`<h1>${key?'Twoje stylizacje':'Stylizacje'}</h1><div class="seg" role="group" aria-label="Galeria"><button data-sex="k" aria-pressed="${sex==='k'}">Damskie</button><button data-sex="m" aria-pressed="${sex==='m'}">Męskie</button></div><div class="tags" role="group" aria-label="Okazja">${TAGS.map(t=>`<button data-tag="${t[0]}" aria-pressed="${t[0]===tag}">${t[1]}</button>`).join('')}</div><div class="note" id="stan" role="status">${bar()}</div><div class="grid">${LOOKS.filter(l=>l.sex===(sex||'k')&&(!tag||l.tag===tag)).map(card).join('')}</div>`,
- ustawienia:()=>head('Ustawienia','start',false)+`<h1>Klucz do generatora</h1><p class="soft">Ten ekran jest dla właściciela strony. Goście dostają gotowy link i nic tu nie wpisują.</p>
- <div class="note"><p><b>${key?'Klucz jest zapisany w tej przeglądarce.':'Nie ma jeszcze klucza.'}</b></p><p class="soft">${key?'Możesz robić zdjęcia i udostępnić stronę znajomym.':'Bez klucza działa tylko galeria na modelach.'}</p></div>
- <label class="f" for="klucz">Klucz z Google AI Studio</label><input class="wide" id="klucz" type="password" autocomplete="off" spellcheck="false" placeholder="${key?'Wklej nowy, aby zmienić':'Wklej klucz'}">
- <button class="main" data-key style="margin:0">Zapisz i sprawdź</button><p class="err" id="kinfo" role="status" style="margin-top:12px"></p>
- ${key?`<h2>Link dla znajomych</h2><p class="soft">Link zawiera Twój klucz, więc każdy, kto go ma, generuje zdjęcia z Twoich środków. Wysyłaj go tylko zaufanym osobom. Jeśli trafi w złe ręce, usuń klucz w Google AI Studio.</p><div class="row" style="justify-content:flex-start"><button class="shop" data-share>Skopiuj link dla znajomych</button><button class="shop" data-forget>Usuń klucz z tej przeglądarki</button></div><p class="err" id="sinfo" role="status" style="margin-top:12px"></p>`:''}`,
+ stylizacje:()=>head('Stylizacje','start')+`<h1>${on?'Twoje stylizacje':'Stylizacje'}</h1><div class="seg" role="group" aria-label="Galeria"><button data-sex="k" aria-pressed="${sex==='k'}">Damskie</button><button data-sex="m" aria-pressed="${sex==='m'}">Męskie</button></div><div class="tags" role="group" aria-label="Okazja">${TAGS.map(t=>`<button data-tag="${t[0]}" aria-pressed="${t[0]===tag}">${t[1]}</button>`).join('')}</div><div class="note" id="stan" role="status">${bar()}</div><div class="grid">${LOOKS.filter(l=>l.sex===(sex||'k')&&(!tag||l.tag===tag)).map(card).join('')}</div>`,
  look:l=>{const s=sum(l),r=sum(l,4),me=R[l.id],run=RUN[l.id],i0=LOOKS.indexOf(l),shops=[...new Set(l.items.map(i=>shop(i[5])))].join(' i ');
- const act=run?'<p class="soft">Możesz w tym czasie oglądać inne stylizacje. Nie zamykaj tylko strony.</p>':Q.includes(l)?'<p class="soft">To zdjęcie czeka w kolejce i zaraz powstanie.</p>':me?`<div class="row"><a class="shop" href="${me.url}" download="ja-${l.id}.jpg">Pobierz zdjęcie</a><button class="shop" data-make>Zrób jeszcze raz</button></div>`:!key?'<p class="soft">Aby zobaczyć siebie w tych ubraniach, otwórz stronę z linku, który dostałeś lub dostałaś od znajomego.</p>':ready()?'<button class="main" data-make>Zobacz siebie w tych ubraniach</button>':'<a class="main" href="#zdjecia">Dodaj zdjęcia i zobacz siebie</a>';
+ const act=run?'<p class="soft">Możesz w tym czasie oglądać inne stylizacje. Nie zamykaj tylko strony.</p>':Q.includes(l)?'<p class="soft">To zdjęcie czeka w kolejce i zaraz powstanie.</p>':me?`<div class="row"><a class="shop" href="${me.url}" download="ja-${l.id}.jpg">Pobierz zdjęcie</a><button class="shop" data-make>Zrób jeszcze raz</button></div>`:!on?'<p class="soft">'+OFF+'</p>':ready()?'<button class="main" data-make>Zobacz siebie w tych ubraniach</button>':'<a class="main" href="#zdjecia">Dodaj zdjęcia i zobacz siebie</a>';
  return head(l.name,'stylizacje')+`<div class="one"><div class="pic"><img id="foto" src="${me?me.url:`img/${l.id}-model.jpg`}" width="782" height="1172" alt="${me?'Ty':'Model AI'} w stylizacji ${l.name}">${run?`<div class="wait" role="status"><i></i><span>Tworzę Twoje zdjęcie<br>zwykle do minuty</span><span data-sec="${l.id}">0 s</span></div>`:me?'<div class="flip" role="group" aria-label="Kto na zdjęciu"><button data-who="ty" aria-pressed="true">Ty</button><button data-who="model" aria-pressed="false">Model</button></div>':''}</div>
  <div class="act">${act}${FAIL[l.id]?`<p class="err" role="alert">${esc(FAIL[l.id])}</p>`:''}</div>
  <h2>Ubrania z tego zdjęcia</h2>${l.items.map((i,n)=>`<div class="item"><i style="background-position:${n*20}% ${i0*100/(LOOKS.length-1)}%"></i><div><b>${i[1]}</b><small>${i[2]}, ${shop(i[5])}</small><div><strong>${zl(i[3])}</strong>${i[4]?` <s aria-label="cena regularna ${zl(i[4])}">${zl(i[4])}</s>`:''}</div><small>${sizeText(l,i[0])}${i[6]?`<br><em>Ostatnie rozmiary: ${i[6]}</em>`:''}</small></div><a class="shop" href="${href(i[5])}" target="_blank" rel="noopener" aria-label="Otwórz w sklepie: ${i[1]}">Do sklepu</a></div>`).join('')}
@@ -239,21 +234,22 @@ const V={
  <a class="second" href="#stylizacje">Wybierz inną stylizację</a>`}};
 const app=el('app'),route=()=>location.hash.slice(1)||'start';
 let from='',loaded=false;
+fetch(SERWER+'/stan').then(r=>r.json()).then(j=>on=!!j.on,()=>on=false).then(()=>{if(!on)draw()});
 function draw(){
- // Nowa osoba z linkiem najpierw wgrywa zdjęcia.
- if(loaded&&key&&!ready()&&(route()==='stylizacje'||LOOKS.some(x=>x.id===route())))history.replaceState(null,'','#zdjecia');
+ // Nowa osoba najpierw wgrywa zdjęcia.
+ if(loaded&&on&&!ready()&&(route()==='stylizacje'||LOOKS.some(x=>x.id===route())))history.replaceState(null,'','#zdjecia');
  const h=route(),l=LOOKS.find(x=>x.id===h);
  app.innerHTML=l?V.look(l):(h!=='look'&&Object.hasOwn(V,h)?V[h]:V.start)();
  const e=app.querySelector('.err:not([id]):not([role=alert])');if(e)e.textContent=err;
  app.querySelectorAll('[data-m]').forEach(i=>i.value=M[i.dataset.m]??'');
 }
-addEventListener('hashchange',()=>{takeKey();err='';const h=route();if(LOOKS.some(l=>l.id===h))from=h;draw();scrollTo(0,0)});
+addEventListener('hashchange',()=>{dropKey();err='';const h=route();if(LOOKS.some(l=>l.id===h))from=h;draw();scrollTo(0,0)});
 if(LOOKS.some(l=>l.id===route())){from=route();sex=LOOKS.find(l=>l.id===from).sex}
 const setSex=s=>{sex=s;LS.set('plec',s)};
 app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.go)location.hash=d.go;
  if(d.back!==undefined)location.hash=from||'stylizacje';
- if(d.all!==undefined){if(!ready()||!key)return;makeAll();if(route()==='stylizacje')draw();else location.hash='stylizacje'}
+ if(d.all!==undefined){if(!ready()||!on)return;makeAll();if(route()==='stylizacje')draw();else location.hash='stylizacje'}
  if(d.sex){setSex(d.sex);draw();app.querySelector(`[data-sex="${sex}"]`).focus()}
  if(d.tag!==undefined){tag=d.tag;draw();app.querySelector(`[data-tag="${tag}"]`).focus()}
  if(d.make!==undefined&&!RUN[route()])make(LOOKS.find(l=>l.id===route()));
@@ -261,16 +257,8 @@ app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)
  if(d.del){const p=P.splice(+d.del,1)[0];del('foto',p.id);URL.revokeObjectURL(p.url);draw()}
  if(d.kind){const p=P[+d.kind];p.kind=p.kind==='twarz'?'sylwetka':'twarz';put('foto',{id:p.id,blob:p.blob,kind:p.kind,warn:p.warn});draw()}
  if(d.wipe!==undefined){if(b.dataset.sure){P.forEach(p=>del('foto',p.id));Object.keys(R).forEach(k=>del('wynik',k));P=[];R={};agree=false;LS.set('zgoda','');draw()}else{b.dataset.sure=1;b.textContent='Na pewno? Dotknij jeszcze raz, aby usunąć'}}
- if(d.key!==undefined){const v=el('klucz').value.trim();if(!v){el('kinfo').textContent='Najpierw wklej klucz.';return}
-  b.disabled=true;el('kinfo').textContent='Sprawdzam…';
-  try{const r=await fetch(API,{headers:{'x-goog-api-key':v}}),j=await r.json().catch(()=>null);b.disabled=false;
-   if(r.ok){key=v;LS.set('klucz',v);draw();el('kinfo').textContent='Klucz działa i jest zapisany.'}
-   else el('kinfo').textContent=(r.status===400||r.status===401||r.status===403)?'Google nie przyjmuje tego klucza. Skopiuj go jeszcze raz w całości.':explain(r.status,j)}
-  catch{b.disabled=false;el('kinfo').textContent='Brak połączenia z Google. Spróbuj jeszcze raz.'}}
- if(d.forget!==undefined){key='';LS.set('klucz','');draw()}
- if(d.share!==undefined){const u=location.origin+location.pathname+'#klucz='+encodeURIComponent(key);try{await navigator.clipboard.writeText(u);el('sinfo').textContent='Link skopiowany. Możesz go wkleić w wiadomości.'}catch{el('sinfo').textContent='Skopiuj ręcznie: '+u}}
 });
-app.addEventListener('change',e=>{if(e.target.id==='pliki')take([...e.target.files]);if(e.target.id==='zgoda'){agree=e.target.checked;LS.set('zgoda',agree?'1':'');const b=el('dalej');b.disabled=!(ready()&&key);b.textContent=dalej()}});
+app.addEventListener('change',e=>{if(e.target.id==='pliki')take([...e.target.files]);if(e.target.id==='zgoda'){agree=e.target.checked;LS.set('zgoda',agree?'1':'');const b=el('dalej');b.disabled=!(ready()&&on);b.textContent=dalej()}});
 app.addEventListener('input',e=>{const k=e.target.dataset.m;if(!k)return;M[k]=e.target.value;LS.set('wymiary',JSON.stringify(M));
  const bad=FIELDS[sex||'k'].find(f=>String(M[f]??'').trim()&&m(f)===null);app.querySelector('.err').textContent=bad?`${F[bad][0]}: wpisz liczbę od ${F[bad][1]} do ${F[bad][2]} cm.`:''});
 addEventListener('beforeunload',e=>{if(Object.keys(RUN).length||Q.length)e.preventDefault()});
