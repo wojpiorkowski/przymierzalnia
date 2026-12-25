@@ -9,8 +9,8 @@ Strona jest w całości statyczna (GitHub Pages), bez serwera i bez budowania.
 
 ## Klucz
 
-Klucza **nie wolno** zapisywać w repozytorium. Właściciel wkleja go na stronie w `#ustawienia`, a strona tworzy link dla znajomych w postaci `…/#klucz=…`.
-Każdy, kto ma ten link, może odczytać klucz i generować zdjęcia z jego środków, dlatego konto Google powinno być w trybie Prepay bez automatycznego doładowania.
+Jawnego klucza ani hasła **nie wolno** zapisywać w repozytorium. Właściciel wkleja klucz na stronie w `#ustawienia`, a strona losuje hasło i szyfruje nim klucz (AES-GCM, PBKDF2 600 000). Zaszyfrowany tekst trafia do `klucz.js`, a gość wpisuje hasło raz.
+Każdy, kto zna hasło, może odczytać klucz i generować zdjęcia z jego środków, dlatego konto Google powinno być w trybie Prepay bez automatycznego doładowania. Dostęp odbiera usunięcie klucza w Google AI Studio.
 
 ## Prywatność i prawa
 

@@ -66,10 +66,12 @@ label.f input{flex:1;font:600 18px Figtree,sans-serif;background:none;border:0;c
 .wait i{width:46px;height:46px;border-radius:50%;border:4px solid #fff4;border-top-color:#fff;animation:k 1s linear infinite}@keyframes k{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.wait i{animation-duration:4s}}
 .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}.row .shop{min-height:48px;font-size:16px}
 .note{background:var(--card);border-radius:18px;padding:14px 18px;margin:0 0 18px}.note p:last-child{margin:0}
+.dock:has(form){position:static;background:none;padding:10px 0 0}
 .note progress{width:100%;height:8px;margin:2px 0 12px;accent-color:var(--hot);display:block}.note .main{margin:0}
 .wide{display:block;width:100%;font:500 16px Figtree,sans-serif;background:var(--card);border:1px solid var(--line);border-radius:14px;color:#fff;padding:14px;margin:6px 0 12px}
 </style></head><body><main id="app"></main>
 <script src="stylizacje.js"></script>
+<script src="klucz.js"></script>
 <script>
 {
 const LOOKS=window.LOOKS;
@@ -90,6 +92,20 @@ try{M=JSON.parse(LS.get('wymiary')||'{}')}catch{}
 // Klucz z linku (#klucz=…): zapamiętaj i od razu usuń z paska adresu. Część po # nie trafia na serwer.
 const takeKey=()=>{const m=location.hash.match(/^#klucz=(.+)$/);if(!m)return;try{key=decodeURIComponent(m[1]).trim();LS.set('klucz',key)}catch{}history.replaceState(null,'',location.pathname+location.search+'#start')};
 takeKey();
+// Klucz w stronie jest zaszyfrowany hasłem: LOCK = sól(16) + iv(12) + szyfrogram, base64.
+const LOCK=window.LOCK||'',ROUNDS=600000;
+// Po zmianie klucza gość, który odblokował stary, wpisuje nowe hasło.
+if(LS.get('z_hasla')&&LS.get('z_hasla')!==LOCK){key='';LS.set('klucz','');LS.set('z_hasla','')}
+const to64=u=>btoa(String.fromCharCode(...u)),un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const tidy=s=>s.toLowerCase().split(/[^a-z]+/).filter(Boolean).join('-');
+async function secret(pass,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(tidy(pass)),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:ROUNDS},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function lock(text,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await secret(pass,salt),new TextEncoder().encode(text)));return to64(new Uint8Array([...salt,...iv,...c]))}
+async function unlock(blob,pass){const u=un64(blob);return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(16,28)},await secret(pass,u.slice(0,16)),u.slice(28)))}
+// 6 słów po 2 sylaby, 80 równo losowanych sylab: ok. 76 bitów, bo zaszyfrowany klucz jest publiczny.
+function newPass(){const C='bdfgjklmnprstwzc',W='aeiou',a=[];while(a.length<12){const x=crypto.getRandomValues(new Uint8Array(1))[0];if(x<240)a.push(C[x%16]+W[(x>>4)%5])}
+ return a.map((s,i)=>s+(i%2&&i<11?'-':'')).join('')}
 
 let db=null;
 const openDb=()=>new Promise(r=>{try{const q=indexedDB.open('przymierzalnia-goscie',1);q.onupgradeneeded=()=>{q.result.createObjectStore('foto',{keyPath:'id'});q.result.createObjectStore('wynik',{keyPath:'id'})};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
@@ -157,12 +173,12 @@ async function make(l,wait=3){
  clearTimeout(t);delete RUN[l.id];show(l);return out;
 }
 const PAUSE=window.PAUSE||20000,LINES=3;
-let busy=0,lock=null;
+let busy=0,wake=null;
 const missing=()=>LOOKS.filter(l=>l.sex===sex&&!R[l.id]&&!RUN[l.id]&&!Q.includes(l));
 async function makeAll(){
  Q.push(...missing());Q.forEach(l=>delete FAIL[l.id]);
- try{lock=lock||await navigator.wakeLock.request('screen')}catch{}
- while(busy<LINES&&Q.length){busy++;(async()=>{while(Q.length){if(await make(Q.shift())==='stop'){Q=[];draw()}}busy--;if(!busy){lock?.release().catch(()=>{});lock=null;status()}})()}
+ try{wake=wake||await navigator.wakeLock.request('screen')}catch{}
+ while(busy<LINES&&Q.length){busy++;(async()=>{while(Q.length){if(await make(Q.shift())==='stop'){Q=[];draw()}}busy--;if(!busy){wake?.release().catch(()=>{});wake=null;status()}})()}
 }
 // Odświeża tylko to, co dotyczy tej stylizacji, żeby nie przerywać przewijania ani wpisywania.
 function show(l){
@@ -201,18 +217,18 @@ function sizeM(t){
 const sizeText=(l,t)=>{const s=(l.sex==='k'?sizeK:sizeM)(t);return s===''?'':Array.isArray(s)?`<a href="#wymiary">Podaj: ${F[s[0]][0].toLowerCase()}</a>`:`<span class="size">Rozmiar ok. ${s}</span>`};
 
 // ---- ekrany
-const dalej=()=>!key?'Brak klucza, otwórz link od znajomego':!enough()?'Dodaj 2 zdjęcia twarzy i 1 sylwetki':!sex?'Wybierz stylizacje':!agree?'Zaznacz zgodę':missing().length?`Stwórz moje zdjęcia (${missing().length})`:'Pokaż moje stylizacje';
+const dalej=()=>!key?LOCK?'Najpierw wpisz hasło na stronie głównej':'Generator jest jeszcze wyłączony':!enough()?'Dodaj 2 zdjęcia twarzy i 1 sylwetki':!sex?'Wybierz stylizacje':!agree?'Zaznacz zgodę':missing().length?`Stwórz moje zdjęcia (${missing().length})`:'Pokaż moje stylizacje';
 const head=(t,back,me=true)=>`<header><a class="icon" href="#${back}" aria-label="Wstecz" style="text-decoration:none">‹</a><b>${t}</b>${me&&face()?`<a href="#zdjecia" aria-label="Twoje zdjęcia" class="icon"><img class="me" src="${face().url}" alt=""></a>`:'<span class="icon"></span>'}</header>`;
 const card=l=>`<a class="look" data-card="${l.id}" href="#${l.id}"><img src="${R[l.id]?R[l.id].url:`img/${l.id}-model.jpg`}" width="782" height="1172" ${R[l.id]?'':'loading="lazy"'} alt=""${key&&!R[l.id]?' style="opacity:.45"':''}>${RUN[l.id]?'<em>Tworzę…</em>':Q.includes(l)?'<em>W kolejce</em>':FAIL[l.id]&&!R[l.id]?'<em>Nie udało się</em>':''}<div><b>${l.name}</b><small>${l.sub}</small><strong>${zl(sum(l))}</strong></div></a>`;
 function bar(){
- if(!key)return '<p>Tak wyglądają stylizacje na modelach AI. Aby zobaczyć w nich siebie, otwórz link, który dostałeś lub dostałaś od znajomego.</p>';
+ if(!key)return '<p>Tak wyglądają stylizacje na modelach AI. '+(LOCK?'Aby zobaczyć w nich siebie, <a href="#start">wpisz hasło</a>.':'Generator zdjęć jest jeszcze wyłączony.')+'</p>';
  const a=LOOKS.filter(l=>l.sex===sex),ok=a.filter(l=>R[l.id]).length,on=a.some(l=>RUN[l.id]||Q.includes(l)),f=a.map(l=>FAIL[l.id]).find(Boolean),left=a.length-ok;
  if(on)return `<p><b>Tworzę Twoje zdjęcia: ${ok} z ${a.length}</b></p><progress max="${a.length}" value="${ok}"></progress><p class="soft">Zwykle trwa to kilka minut. Nie zamykaj strony i nie wygaszaj telefonu. Gotowe zdjęcia możesz już oglądać, a w międzyczasie <a href="#wymiary">podaj wymiary</a>, żeby zobaczyć rozmiary.</p>`;
  if(left)return `<p><b>${ok?`Gotowe ${ok} z ${a.length}`:'Nie masz jeszcze zdjęć w tej galerii'}</b></p>${f?`<p class="err">${esc(f)}</p>`:''}<button class="main" data-all>${ok?`Dokończ brakujące (${left})`:`Stwórz moje zdjęcia (${left})`}</button>`;
  return '<p><b>Wszystkie zdjęcia gotowe.</b> Dotknij stylizacji, żeby zobaczyć ceny i linki do sklepu.</p>';
 }
 const V={
- start:()=>`<div class="hero"><div><h1>Zobacz się w ubraniach, zanim je kupisz</h1><p class="soft">Dodaj kilka swoich zdjęć, a AI pokaże Cię od razu w 12 stylizacjach. Pod każdym zdjęciem znajdziesz ceny i linki do sklepu.</p></div><div class="trio">${['d-camel','klasyka','d-plisa'].map(i=>`<img src="img/${i}-model.jpg" alt="Stylizacja: ${LOOKS.find(l=>l.id===i).name}">`).join('')}</div></div><div class="dock">${ready()?'<a class="main" href="#stylizacje">Moje stylizacje</a><a class="second" href="#zdjecia">Zmień zdjęcia</a>':key?'<a class="main" href="#zdjecia">Dodaj swoje zdjęcia</a><a class="second" href="#ustawienia">Ustawienia</a>':'<a class="main" href="#stylizacje">Obejrzyj stylizacje</a><a class="second" href="#ustawienia">Ustawienia</a>'}</div>`,
+ start:()=>`<div class="hero"><div><h1>Zobacz się w ubraniach, zanim je kupisz</h1><p class="soft">Dodaj kilka swoich zdjęć, a AI pokaże Cię od razu w 12 stylizacjach. Pod każdym zdjęciem znajdziesz ceny i linki do sklepu.</p></div><div class="trio">${['d-camel','klasyka','d-plisa'].map(i=>`<img src="img/${i}-model.jpg" alt="Stylizacja: ${LOOKS.find(l=>l.id===i).name}">`).join('')}</div></div><div class="dock">${ready()?'<a class="main" href="#stylizacje">Moje stylizacje</a><a class="second" href="#zdjecia">Zmień zdjęcia</a>':key?'<a class="main" href="#zdjecia">Dodaj swoje zdjęcia</a><a class="second" href="#ustawienia">Ustawienia</a>':LOCK?'<form id="wejscie"><label class="f" for="haslo">Hasło od osoby, która wysłała Ci stronę</label><input class="wide" id="haslo" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="main" style="margin:0">Wejdź</button><p class="err" id="hinfo" role="status"></p></form><a class="second" href="#stylizacje">Tylko obejrzyj stylizacje</a>':'<a class="main" href="#stylizacje">Obejrzyj stylizacje</a><a class="second" href="#ustawienia">Ustawienia</a>'}</div>`,
  zdjecia:()=>head('Twoje zdjęcia',ready()?'stylizacje':'start',false)+`<h1>Pokaż, jak wyglądasz</h1><p class="soft">Od 3 do 8 zdjęć, na których jesteś tylko Ty. Dobre światło, bez okularów przeciwsłonecznych i czapki.</p>
  <ul class="need"><li class="${n('twarz')>=2?'ok':''}"><b>Twarz ${n('twarz')} z 2</b><small>z przodu i lekko z boku</small></li><li class="${n('sylwetka')>=1?'ok':''}"><b>Sylwetka ${n('sylwetka')} z 1</b><small>od głowy do butów</small></li></ul>
  <div class="shots">${P.map((p,i)=>`<div class="shot"><img src="${p.url}" alt="Zdjęcie ${i+1}">${p.warn?`<em>${p.warn}</em>`:''}<button class="x" data-del="${i}" aria-label="Usuń zdjęcie ${i+1}"><i>×</i></button><button class="kind" data-kind="${i}" aria-label="Zmień rodzaj zdjęcia ${i+1}, teraz ${p.kind}" style="width:100%">${p.kind==='twarz'?'Twarz':'Sylwetka'} ⇄</button></div>`).join('')}${P.length<8?`<label class="shot add"><span>+<br>Dodaj zdjęcia</span><input id="pliki" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>`:''}</div>
@@ -224,13 +240,13 @@ const V={
  <div class="dock"><button class="main" id="dalej" data-all ${ready()&&key?'':'disabled'}>${dalej()}</button></div>`,
  wymiary:()=>head('Wymiary','zdjecia')+`<h1>Jaki rozmiar nosisz?</h1><p class="soft">Z tego liczę orientacyjny rozmiar każdej rzeczy. Możesz to pominąć.</p><div class="seg" role="group" aria-label="Rozmiarówka"><button data-sex="k" aria-pressed="${sex!=='m'}">Damska</button><button data-sex="m" aria-pressed="${sex==='m'}">Męska</button></div><div class="fields">${FIELDS[sex||'k'].map(k=>`<label class="f">${F[k][0]}<span><input data-m="${k}" inputmode="decimal" autocomplete="off">cm</span></label>`).join('')}</div><p class="err" role="status" style="margin-top:12px"></p><div class="dock"><button class="main" data-back>Gotowe</button></div>`,
  stylizacje:()=>head('Stylizacje','start')+`<h1>${key?'Twoje stylizacje':'Stylizacje'}</h1><div class="seg" role="group" aria-label="Galeria"><button data-sex="k" aria-pressed="${sex==='k'}">Damskie</button><button data-sex="m" aria-pressed="${sex==='m'}">Męskie</button></div><div class="tags" role="group" aria-label="Okazja">${TAGS.map(t=>`<button data-tag="${t[0]}" aria-pressed="${t[0]===tag}">${t[1]}</button>`).join('')}</div><div class="note" id="stan" role="status">${bar()}</div><div class="grid">${LOOKS.filter(l=>l.sex===(sex||'k')&&(!tag||l.tag===tag)).map(card).join('')}</div>`,
- ustawienia:()=>head('Ustawienia','start',false)+`<h1>Klucz do generatora</h1><p class="soft">Ten ekran jest dla właściciela strony. Goście dostają gotowy link i nic tu nie wpisują.</p>
- <div class="note"><p><b>${key?'Klucz jest zapisany w tej przeglądarce.':'Nie ma jeszcze klucza.'}</b></p><p class="soft">${key?'Możesz robić zdjęcia i udostępnić stronę znajomym.':'Bez klucza działa tylko galeria na modelach.'}</p></div>
+ ustawienia:()=>head('Ustawienia','start',false)+`<h1>Klucz do generatora</h1><p class="soft">Ten ekran jest dla właściciela strony. Goście wpisują tylko hasło na stronie głównej.</p>
+ <div class="note"><p><b>${key?'Klucz jest zapisany w tej przeglądarce.':'Nie ma jeszcze klucza.'}</b></p><p class="soft">${key?'Możesz robić swoje zdjęcia.':'Bez klucza działa tylko galeria na modelach.'}</p></div>
  <label class="f" for="klucz">Klucz z Google AI Studio</label><input class="wide" id="klucz" type="password" autocomplete="off" spellcheck="false" placeholder="${key?'Wklej nowy, aby zmienić':'Wklej klucz'}">
  <button class="main" data-key style="margin:0">Zapisz i sprawdź</button><p class="err" id="kinfo" role="status" style="margin-top:12px"></p>
- ${key?`<h2>Link dla znajomych</h2><p class="soft">Link zawiera Twój klucz, więc każdy, kto go ma, generuje zdjęcia z Twoich środków. Wysyłaj go tylko zaufanym osobom. Jeśli trafi w złe ręce, usuń klucz w Google AI Studio.</p><div class="row" style="justify-content:flex-start"><button class="shop" data-share>Skopiuj link dla znajomych</button><button class="shop" data-forget>Usuń klucz z tej przeglądarki</button></div><p class="err" id="sinfo" role="status" style="margin-top:12px"></p>`:''}`,
+ ${key?`<h2>Dostęp dla znajomych</h2>${LS.get('szyfr')?`<p class="soft">${LS.get('szyfr')===LOCK?'Hasło działa. Wyślij znajomym adres strony i to hasło, najlepiej w osobnych wiadomościach.':'Hasło zacznie działać, gdy zaszyfrowany klucz trafi na stronę. Skopiuj go i wklej Claude na czacie. Hasła nie wysyłaj na czat.'}</p><div class="note"><small>Hasło dla znajomych</small><p><b id="pass">${LS.get('haslo')}</b></p></div><div class="row" style="justify-content:flex-start">${LS.get('szyfr')===LOCK?'<button class="shop" data-copy="adres">Skopiuj adres strony</button>':'<button class="shop" data-copy="szyfr">Skopiuj zaszyfrowany klucz</button>'}<button class="shop" data-copy="haslo">Skopiuj hasło</button></div>`:'<p class="soft">Strona wylosuje hasło i zaszyfruje nim klucz. Link pozostanie czysty, a znajomy wpisze hasło tylko raz.</p>'}<div class="row" style="justify-content:flex-start;margin-top:10px"><button class="shop" data-lock>${LS.get('szyfr')?'Wylosuj nowe hasło':'Utwórz hasło'}</button><button class="shop" data-forget>Usuń klucz z tej przeglądarki</button></div><p class="err" id="sinfo" role="status" style="margin-top:12px"></p><p><small>Kto zna hasło, generuje zdjęcia z Twoich środków i może odczytać klucz. Aby odebrać dostęp, usuń klucz w Google AI Studio i utwórz nowy.</small></p>`:''}`,
  look:l=>{const s=sum(l),r=sum(l,4),me=R[l.id],run=RUN[l.id],i0=LOOKS.indexOf(l),shops=[...new Set(l.items.map(i=>shop(i[5])))].join(' i ');
- const act=run?'<p class="soft">Możesz w tym czasie oglądać inne stylizacje. Nie zamykaj tylko strony.</p>':Q.includes(l)?'<p class="soft">To zdjęcie czeka w kolejce i zaraz powstanie.</p>':me?`<div class="row"><a class="shop" href="${me.url}" download="ja-${l.id}.jpg">Pobierz zdjęcie</a><button class="shop" data-make>Zrób jeszcze raz</button></div>`:!key?'<p class="soft">Aby zobaczyć siebie w tych ubraniach, otwórz stronę z linku, który dostałeś lub dostałaś od znajomego.</p>':ready()?'<button class="main" data-make>Zobacz siebie w tych ubraniach</button>':'<a class="main" href="#zdjecia">Dodaj zdjęcia i zobacz siebie</a>';
+ const act=run?'<p class="soft">Możesz w tym czasie oglądać inne stylizacje. Nie zamykaj tylko strony.</p>':Q.includes(l)?'<p class="soft">To zdjęcie czeka w kolejce i zaraz powstanie.</p>':me?`<div class="row"><a class="shop" href="${me.url}" download="ja-${l.id}.jpg">Pobierz zdjęcie</a><button class="shop" data-make>Zrób jeszcze raz</button></div>`:!key?LOCK?'<a class="main" href="#start">Wpisz hasło i zobacz siebie</a>':'<p class="soft">Generator zdjęć jest jeszcze wyłączony.</p>':ready()?'<button class="main" data-make>Zobacz siebie w tych ubraniach</button>':'<a class="main" href="#zdjecia">Dodaj zdjęcia i zobacz siebie</a>';
  return head(l.name,'stylizacje')+`<div class="one"><div class="pic"><img id="foto" src="${me?me.url:`img/${l.id}-model.jpg`}" width="782" height="1172" alt="${me?'Ty':'Model AI'} w stylizacji ${l.name}">${run?`<div class="wait" role="status"><i></i><span>Tworzę Twoje zdjęcie<br>zwykle do minuty</span><span data-sec="${l.id}">0 s</span></div>`:me?'<div class="flip" role="group" aria-label="Kto na zdjęciu"><button data-who="ty" aria-pressed="true">Ty</button><button data-who="model" aria-pressed="false">Model</button></div>':''}</div>
  <div class="act">${act}${FAIL[l.id]?`<p class="err" role="alert">${esc(FAIL[l.id])}</p>`:''}</div>
  <h2>Ubrania z tego zdjęcia</h2>${l.items.map((i,n)=>`<div class="item"><i style="background-position:${n*20}% ${i0*100/(LOOKS.length-1)}%"></i><div><b>${i[1]}</b><small>${i[2]}, ${shop(i[5])}</small><div><strong>${zl(i[3])}</strong>${i[4]?` <s aria-label="cena regularna ${zl(i[4])}">${zl(i[4])}</s>`:''}</div><small>${sizeText(l,i[0])}${i[6]?`<br><em>Ostatnie rozmiary: ${i[6]}</em>`:''}</small></div><a class="shop" href="${href(i[5])}" target="_blank" rel="noopener" aria-label="Otwórz w sklepie: ${i[1]}">Do sklepu</a></div>`).join('')}
@@ -247,6 +263,9 @@ function draw(){
  const e=app.querySelector('.err:not([id]):not([role=alert])');if(e)e.textContent=err;
  app.querySelectorAll('[data-m]').forEach(i=>i.value=M[i.dataset.m]??'');
 }
+app.addEventListener('submit',async e=>{if(e.target.id!=='wejscie')return;e.preventDefault();const b=e.target.querySelector('button'),i=el('hinfo');b.disabled=true;i.textContent='Sprawdzam…';
+ try{key=await unlock(LOCK,el('haslo').value);LS.set('klucz',key);LS.set('z_hasla',LOCK);if(ready())draw();else location.hash='zdjecia'}
+ catch{i.textContent='To hasło nie pasuje. Sprawdź, czy jest wpisane w całości.';b.disabled=false}});
 addEventListener('hashchange',()=>{takeKey();err='';const h=route();if(LOOKS.some(l=>l.id===h))from=h;draw();scrollTo(0,0)});
 if(LOOKS.some(l=>l.id===route())){from=route();sex=LOOKS.find(l=>l.id===from).sex}
 const setSex=s=>{sex=s;LS.set('plec',s)};
@@ -264,11 +283,12 @@ app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)
  if(d.key!==undefined){const v=el('klucz').value.trim();if(!v){el('kinfo').textContent='Najpierw wklej klucz.';return}
   b.disabled=true;el('kinfo').textContent='Sprawdzam…';
   try{const r=await fetch(API,{headers:{'x-goog-api-key':v}}),j=await r.json().catch(()=>null);b.disabled=false;
-   if(r.ok){key=v;LS.set('klucz',v);draw();el('kinfo').textContent='Klucz działa i jest zapisany.'}
+   if(r.ok){if(v!==key)['szyfr','haslo','z_hasla'].forEach(k=>LS.set(k,''));key=v;LS.set('klucz',v);draw();el('kinfo').textContent='Klucz działa i jest zapisany.'}
    else el('kinfo').textContent=(r.status===400||r.status===401||r.status===403)?'Google nie przyjmuje tego klucza. Skopiuj go jeszcze raz w całości.':explain(r.status,j)}
   catch{b.disabled=false;el('kinfo').textContent='Brak połączenia z Google. Spróbuj jeszcze raz.'}}
- if(d.forget!==undefined){key='';LS.set('klucz','');draw()}
- if(d.share!==undefined){const u=location.origin+location.pathname+'#klucz='+encodeURIComponent(key);try{await navigator.clipboard.writeText(u);el('sinfo').textContent='Link skopiowany. Możesz go wkleić w wiadomości.'}catch{el('sinfo').textContent='Skopiuj ręcznie: '+u}}
+ if(d.forget!==undefined){key='';['klucz','szyfr','haslo','z_hasla'].forEach(k=>LS.set(k,''));draw()}
+ if(d.lock!==undefined){b.disabled=true;el('sinfo').textContent='Szyfruję…';const w=newPass(),z=await lock(key,w);LS.set('haslo',w);LS.set('szyfr',z);draw()}
+ if(d.copy){const u=d.copy==='adres'?location.origin+location.pathname:LS.get(d.copy);try{await navigator.clipboard.writeText(u);el('sinfo').textContent='Skopiowano.'}catch{el('sinfo').textContent='Skopiuj ręcznie: '+u}}
 });
 app.addEventListener('change',e=>{if(e.target.id==='pliki')take([...e.target.files]);if(e.target.id==='zgoda'){agree=e.target.checked;LS.set('zgoda',agree?'1':'');const b=el('dalej');b.disabled=!(ready()&&key);b.textContent=dalej()}});
 app.addEventListener('input',e=>{const k=e.target.dataset.m;if(!k)return;M[k]=e.target.value;LS.set('wymiary',JSON.stringify(M));
