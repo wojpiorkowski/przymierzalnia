@@ -1,5 +1,5 @@
 // Stylizacje. sex: 'k' damska, 'm' męska. en: opis dla generatora.
-// Rzecz: [typ, nazwa, opis, cena, cena regularna (0 = brak), adres, ostatnie rozmiary]. Adres z przedrostkiem M: to Mohito, bez przedrostka Lancerto.
+// Rzecz: [typ, nazwa, opis, cena, cena regularna (0 = brak), adres, ostatnie rozmiary]. Adres z przedrostkiem M: to Mohito, R: Reserved, C: Cropp, bez przedrostka Lancerto.
 // Zdjęcia: img/<id>-model.jpg (modelka/model AI), img/<id>-rzeczy.jpg (tablica ubrań dla generatora),
 // img/rzeczy.jpg (miniatury: rząd = kolejność na tej liście, kolumna = rzecz).
 window.LOOKS=[
@@ -131,4 +131,93 @@ window.LOOKS=[
   ['knit','T-shirt bawełniany Arlena','biały',139.90,0,'koszulka-damska-z-bawelna-biala-arlena-ts073226000015-bialy'],
   ['jeans','Jeansy wide leg Callisto','granatowe',399.90,0,'jeansy-damskie-wide-leg-granatowe-callisto-sp113226000014-granat'],
   ['shoes','Sneakersy','białe',99.99,0,'M:sneakersy-9253a-00x'],
-  ['bag','Torebka na ramię','kremowa',69.99,159.99,'M:torebka-na-ramie-143iq-01x']]}];
+  ['bag','Torebka na ramię','kremowa',69.99,159.99,'M:torebka-na-ramie-143iq-01x']]},
+ {id:'d-dres',sex:'k',en:'a light grey cropped hoodie, a white sleeveless ribbed top underneath barely visible at the neck, light grey balloon sweatpants with cuffs and plain white low sneakers with a beige heel',name:'Szary dres',sub:'Dom, spacer, podróż',tag:'luz',items:[
+  ['knit','Bluza z kapturem','jasnoszara, krótsza',99.99,129.99,'R:bluza-z-kapturem-607ke-09m'],
+  ['knit','Top z bawełną','biały, prążkowany',35.99,0,'R:top-z-bawelna-156iv-00x','S, M'],
+  ['sweat','Spodnie dresowe','jasnoszare, balonowe',79.99,109.99,'R:spodnie-dresowe-z-bawelna-815ke-09m','XS, M, L'],
+  ['shoes','Sneakersy','białe',65.99,119.99,'R:sneakersy-z-imitacji-skory-311kc-00x']]},
+ {id:'d-czekolada',sex:'k',en:'a dark brown zip-up hoodie worn half open over a white sleeveless ribbed top, matching dark brown wide-leg soft trousers and brown suede sneakers',name:'Czekoladowy komplet',sub:'Weekend, kawa na mieście',tag:'luz',items:[
+  ['knit','Bluza z modalem','ciemny brąz, na zamek',139.99,0,'R:bluzka-z-modalem-651ke-89x'],
+  ['knit','Top z bawełną','biały, prążkowany',35.99,0,'R:top-z-bawelna-156iv-00x','S, M'],
+  ['sweat','Szerokie spodnie z modalem','ciemny brąz',119.99,0,'R:szerokie-spodnie-z-modalem-833ke-89x'],
+  ['shoes','Zamszowe sneakersy','brązowe',109.99,199.99,'R:zamszowe-sneakersy-304kc-88x']]},
+ {id:'d-lampas',sex:'k',en:'a navy oversized zip-up hoodie worn open, a white fitted T-shirt, navy wide track pants with a light side stripe and navy sneakers with a gum sole',name:'Spodnie z lampasem',sub:'Miasto, znajomi',tag:'luz',items:[
+  ['knit','Bluza oversize z kapturem','granatowa, na zamek',99.99,0,'C:granatowa-bluza-oversize-z-kapturem-908hw-59x','L'],
+  ['knit','T-shirt z modalem','biały',49.99,0,'R:t-shirt-z-modalem-143kf-00x'],
+  ['sweat','Spodnie z lampasem','granatowe, szerokie',69.99,129.99,'R:spodnie-z-dodatkiem-modalu-856ke-59x'],
+  ['shoes','Sneakersy','granatowe',59.99,119.99,'C:granatowe-sneakersy-z-imitacji-skory-173fz-59x']]},
+ {id:'d-blekit',sex:'k',en:'a bright blue cropped sweatshirt, light grey cuffed sweatpants and cream retro sneakers with a blue heel',name:'Niebieska bluza',sub:'Spacer, zakupy',tag:'luz',items:[
+  ['knit','Bluza z bawełną','niebieska, krótsza',89.99,0,'R:bluzka-z-bawelna-660ke-55x'],
+  ['sweat','Spodnie dresowe','jasnoszare, ze ściągaczem',55.99,89.99,'R:spodnie-dresowe-z-bawelna-832ke-09m','XS, M, L'],
+  ['shoes','Sneakersy retro','kremowe, niebieska pięta',79.99,199.99,'R:sneakersy-z-laczonych-materialow-225kc-mlc']]},
+ {id:'d-raglan',sex:'k',en:'a cropped raglan hoodie with a cream body and red sleeves and hood, light blue wide knee-length denim bermuda shorts and white sneakers with charms on the laces',name:'Raglan i bermudy',sub:'Ciepły dzień',tag:'luz',items:[
+  ['knit','Bluza z kapturem','kremowo-czerwona',89.99,0,'R:bluza-z-dodatkiem-bawelny-677ke-33x'],
+  ['jeans','Jeansowe bermudy','jasnoniebieskie',45.99,99.99,'R:jeansowe-bermudy-315ks-50j'],
+  ['shoes','Sneakersy z zawieszkami','białe',79.99,179.99,'R:sneakersy-z-zawieszkami-175kc-00x']]},
+ {id:'d-szorty',sex:'k',en:'a light grey oversized zip-up hoodie worn open, a white boxy T-shirt, navy cotton shorts with white piping and navy suede retro sneakers',name:'Szorty z lamówką',sub:'Lato, wyjazd',tag:'luz',items:[
+  ['knit','Bluza oversize z kapturem','jasnoszara, na zamek',99.99,0,'C:jasnoszara-bluza-oversize-z-kapturem-908hw-09m'],
+  ['knit','T-shirt z bawełną','biały',59.99,0,'R:t-shirt-z-bawelna-011kw-00x'],
+  ['sweat','Bawełniane szorty','granatowe z lamówką',49.99,89.99,'R:bawelniane-szorty-519og-59x'],
+  ['shoes','Sneakersy retro','granatowe',69.99,159.99,'R:sneakersy-z-imitacji-zamszu-196kc-59x']]},
+ {id:'d-jeans',sex:'k',en:'a pale yellow regular T-shirt loosely tucked in, blue denim mid-thigh shorts and plain white leather sneakers with a burgundy heel',name:'Jeansowe szorty',sub:'Lato w mieście',tag:'luz',items:[
+  ['knit','T-shirt regular','jasnożółty',29.99,0,'R:t-shirt-regular-951ed-10x'],
+  ['jeans','Jeansowe szorty','niebieskie',59.99,99.99,'R:jeansowe-szorty-829jw-50j'],
+  ['shoes','Skórzane sneakersy','białe, bordowa pięta',119.99,169.99,'R:skorzane-sneakersy-176kc-00x','40']]},
+ {id:'d-bermudy',sex:'k',en:'a brown and cream striped boxy T-shirt, black wide knee-length bermuda shorts and black retro sneakers with a white side detail and a gum sole',name:'Paski i bermudy',sub:'Urlop, spacer',tag:'luz',items:[
+  ['knit','T-shirt w paski','brązowo-kremowy',45.99,59.99,'R:t-shirt-z-bawelna-011kw-mlc','XL'],
+  ['sweat','Szorty bermudy','czarne, bawełniane',79.99,129.99,'R:bawelniane-szorty-bermudy-528lc-99x'],
+  ['shoes','Sneakersy retro','czarne',49.99,99.99,'C:sneakersy-w-stylu-retro-165fz-99x']]},
+ {id:'d-roz',sex:'k',en:'a light pink oversized zip-up hoodie worn open, a white sleeveless ribbed top, dusty pink washed wide-leg sweatpants and white chunky sneakers',name:'Różowy dres',sub:'Leniwa niedziela',tag:'luz',items:[
+  ['knit','Bluza z kapturem z uszami','różowa, na zamek',139.99,0,'C:rozowa-bluza-z-kapturem-z-uszami-570ka-30x','XS, L'],
+  ['knit','Top z bawełną','biały, prążkowany',35.99,0,'R:top-z-bawelna-156iv-00x','S, M'],
+  ['sweat','Spodnie dresowe','brudny róż, sprane',65.99,89.99,'R:spodnie-dresowe-z-efektem-sprania-836ke-39x','XS'],
+  ['shoes','Sneakersy chunky','białe',79.99,139.99,'C:biale-sneakersy-chunky-401ig-00x']]},
+ {id:'d-cargo',sex:'k',en:'a washed black sweatshirt with a zipped stand collar worn unzipped at the neck, a black slim T-shirt underneath, washed dark grey cargo sweatpants and black chunky sneakers',name:'Czerń i cargo',sub:'Koncert, miasto',tag:'luz',items:[
+  ['knit','Bluza z efektem sprania','czarna, ze stójką',79.99,139.99,'R:bluza-z-efektem-sprania-659ke-99x'],
+  ['knit','T-shirt slim fit','czarny',25.99,0,'R:t-shirt-slim-fit-155iv-99x'],
+  ['sweat','Spodnie z kieszeniami cargo','ciemnoszare',79.99,139.99,'R:spodnie-z-kieszeniami-cargo-845ke-90x'],
+  ['shoes','Sneakersy chunky','czarne',79.99,159.99,'C:czarne-sneakersy-chunky-397ig-99x']]},
+ {id:'dres',sex:'m',en:'a light grey zip-up hoodie worn open, a plain white boxy T-shirt, light grey cuffed sweatpants and white textured sneakers',name:'Szary dres',sub:'Dom, spacer, podróż',tag:'luz',items:[
+  ['tee','Bluza z kapturem','jasnoszara, na zamek',119.99,0,'C:jasnoszara-rozpinana-bluza-z-kapturem-101ml-09m'],
+  ['tee','T-shirt boxy','biały',79.99,0,'R:t-shirt-boxy-z-bawelna-161la-00x'],
+  ['sweat','Spodnie dresowe','jasnoszare, ze ściągaczem',119.99,0,'R:spodnie-dresowe-z-bawelna-164ef-09m'],
+  ['shoes','Sneakersy','białe',49.99,119.99,'C:biale-sneakersy-z-ozdobna-tekstura-031dc-00x']]},
+ {id:'zielen',sex:'m',en:'a dark green zip-up hoodie worn open, a plain white boxy T-shirt, matching dark green cuffed sweatpants and white leather sneakers with a brown heel',name:'Zielony komplet',sub:'Weekend, kawa na mieście',tag:'luz',items:[
+  ['tee','Bluza z kapturem','ciemnozielona, na zamek',139.99,0,'R:rozpinana-bluza-z-kapturem-434hm-79x'],
+  ['tee','T-shirt z bawełny merceryzowanej','biały, boxy',89.99,119.99,'R:t-shirt-boxy-z-bawelny-merceryzowanej-045is-00x','S, M, XL'],
+  ['sweat','Spodnie dresowe','ciemnozielone',139.99,0,'R:spodnie-dresowe-regular-fit-560hm-79x'],
+  ['shoes','Skórzane sneakersy','białe, brązowa pięta',109.99,179.99,'R:skorzane-sneakersy-270cr-00x']]},
+ {id:'bordo',sex:'m',en:'a burgundy-brown half-zip sweatshirt with a stand collar, black wide-leg baggy sweatpants and white sneakers with a gum sole',name:'Bordowa bluza',sub:'Miasto, znajomi',tag:'luz',items:[
+  ['tee','Bluza ze stójką','bordowy brąz',129.99,0,'R:bluza-ze-stojka-149ee-88x'],
+  ['sweat','Spodnie baggy','czarne',99.99,129.99,'R:spodnie-baggy-187ef-99x'],
+  ['shoes','Sneakersy','białe, gumowa podeszwa',39.99,99.99,'C:biale-sneakersy-079av-00x']]},
+ {id:'sport',sex:'m',en:'a charcoal boxy oversized T-shirt, light grey knee-length sweat shorts, plain white crew socks and black running sneakers with a white sole',name:'Dresowe spodenki',sub:'Trening, lato',tag:'luz',items:[
+  ['tee','T-shirt boxy','ciemnoszary',69.99,0,'R:bawelniany-t-shirt-boxy-612io-90x'],
+  ['sweat','Spodenki z kieszenią na zamek','jasnoszare',69.99,0,'C:spodenki-z-kieszenia-na-zamek-174kd-09m'],
+  ['shoes','Sneakersy','czarne, biała podeszwa',79.99,159.99,'C:czarne-sneakersy-z-kontrastowa-podeszwa-250dd-99x']]},
+ {id:'jorty',sex:'m',en:'an off-white boxy T-shirt, light blue washed knee-length denim shorts with a drawstring, white crew socks and black low sneakers with a white sole',name:'Jeansowe szorty',sub:'Lato w mieście',tag:'luz',items:[
+  ['tee','T-shirt boxy','złamana biel',69.99,0,'R:bawelniany-t-shirt-boxy-612io-01x'],
+  ['waist','Jeansowe szorty jogger','jasnoniebieskie',99.99,0,'C:jeansowe-szorty-jogger-z-efektem-sprania-708dd-50j'],
+  ['shoes','Sneakersy','czarne',49.99,119.99,'C:czarne-sneakersy-457az-99x']]},
+ {id:'zamsz',sex:'m',en:'a burgundy boxy T-shirt, light grey-beige knee-length shorts with a drawstring and brown suede sneakers with a cream sole',name:'Bordowy T-shirt',sub:'Urlop, spacer',tag:'luz',items:[
+  ['tee','T-shirt boxy','bordowy',69.99,0,'R:bawelniany-t-shirt-boxy-612io-83x'],
+  ['sweat','Szorty regular fit','jasny szarobeż',45.99,89.99,'R:szorty-regular-fit-336ef-09x'],
+  ['shoes','Zamszowe sneakersy','brązowe',119.99,199.99,'R:zamszowe-sneakersy-269cr-88x']]},
+ {id:'oliwka',sex:'m',en:'a light olive-grey boxy T-shirt, plain black knee-length sweat shorts without a drawstring and beige suede-look sneakers with a cream sole',name:'Oliwka i czerń',sub:'Ciepły dzień',tag:'luz',items:[
+  ['tee','T-shirt boxy','oliwkowy',69.99,0,'R:bawelniany-t-shirt-boxy-612io-91x'],
+  ['sweat','Szorty regular fit','czarne',55.99,89.99,'R:szorty-regular-fit-658ef-99x'],
+  ['shoes','Sneakersy','beżowe',49.99,139.99,'C:bezowe-sneakersy-z-imitacji-zamszu-580ig-80x']]},
+ {id:'paski',sex:'m',en:'a navy and cream wide-striped rugby sweatshirt with a light blue collar and the HAMPTON NEW YORK lettering on the chest exactly as on the board, khaki-grey baggy sweatpants and white sneakers with a beige heel',name:'Bluza rugby',sub:'Mecz ze znajomymi',tag:'luz',items:[
+  ['tee','Bluza z kołnierzem','granatowo-kremowa',119.99,149.99,'R:wzorzysta-bluza-z-kolnierzem-140ee-59x'],
+  ['sweat','Spodnie baggy','szare khaki',79.99,129.99,'R:spodnie-baggy-199ef-09x'],
+  ['shoes','Trampki','białe, beżowa pięta',49.99,99.99,'C:biale-trampki-568ig-00x']]},
+ {id:'niebieski',sex:'m',en:'a washed blue zip-up hoodie worn open, a plain white boxy T-shirt, matching washed blue straight sweatpants and off-white sneakers with a grey heel',name:'Niebieski dres',sub:'Leniwa niedziela',tag:'luz',items:[
+  ['tee','Bluza z kapturem','niebieska, na zamek',99.99,129.99,'R:rozpinana-bluza-z-kapturem-555ef-95x'],
+  ['tee','T-shirt boxy','biały',55.99,69.99,'R:bawelniany-t-shirt-boxy-590io-00x'],
+  ['sweat','Spodnie dresowe','niebieskie',99.99,129.99,'R:spodnie-dresowe-180ef-95x'],
+  ['shoes','Sneakersy','białe',49.99,139.99,'C:biale-sneakersy-247dd-00x']]},
+ {id:'bojowki',sex:'m',en:'a plain black hoodie, dark green cuffed cargo trousers and black and green mid-top sneakers',name:'Hoodie i bojówki',sub:'Koncert, wypad za miasto',tag:'luz',items:[
+  ['tee','Bluza basic z kapturem','czarna',119.99,0,'C:czarna-bluza-basic-z-kapturem-096ml-99x'],
+  ['waist','Spodnie jogger cargo','zielone',139.99,0,'C:spodnie-jogger-z-kieszeniami-cargo-767mk-97x'],
+  ['shoes','Sneakersy za kostkę','zielono-czarne',79.99,179.99,'C:zimowe-sneakersy-za-kostke-261dd-91x']]}];

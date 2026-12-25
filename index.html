@@ -52,7 +52,7 @@ label.f input{flex:1;font:600 18px Figtree,sans-serif;background:none;border:0;c
 .one{max-width:600px;margin:0 auto}.pic{border-radius:24px;overflow:hidden;position:relative}.pic>img{display:block;width:100%;height:auto}
 .flip{position:absolute;right:12px;bottom:12px;display:flex;background:#0d0d11d9;border-radius:24px;padding:3px}.flip button{min-height:44px;padding:0 18px;border-radius:22px;font-weight:600}
 .item{display:grid;grid-template-columns:84px 1fr auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
-.item>i{border-radius:14px;aspect-ratio:1;background:url(img/rzeczy.jpg) 0 0/600% 2400%}.item small{display:block}.item em{font-style:normal;color:#ffd166}s{color:var(--soft);font-size:14px}
+.item>i{border-radius:14px;aspect-ratio:1;background:url(img/rzeczy.jpg?v=2) 0 0/600% 4400%}.item small{display:block}.item em{font-style:normal;color:#ffd166}s{color:var(--soft);font-size:14px}
 .sum{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;border-top:1px solid var(--line);padding:16px 0;font-size:20px}
 .item b{display:block;line-height:1.25}.size{color:#fff;font-weight:600}
 .shop{min-height:44px;display:grid;place-items:center;padding:0 16px;border-radius:22px;background:#2b2b36;font-weight:700;text-decoration:none;font-size:15px}
@@ -69,7 +69,7 @@ label.f input{flex:1;font:600 18px Figtree,sans-serif;background:none;border:0;c
 .note progress{width:100%;height:8px;margin:2px 0 12px;accent-color:var(--hot);display:block}.note .main{margin:0}
 .wide{display:block;width:100%;font:500 16px Figtree,sans-serif;background:var(--card);border:1px solid var(--line);border-radius:14px;color:#fff;padding:14px;margin:6px 0 12px}
 </style></head><body><main id="app"></main>
-<script src="stylizacje.js"></script>
+<script src="stylizacje.js?v=2"></script>
 <script>
 {
 const LOOKS=window.LOOKS;
@@ -80,8 +80,10 @@ const el=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const zl=v=>v.toFixed(2).replace('.',',').replace(/(\d)(?=\d{3},)/,'$1\u00a0')+'\u00a0zł';
 const sum=(l,k=3)=>l.items.reduce((a,i)=>a+Math.round((i[k]||i[3])*100),0)/100;
-const href=u=>u.startsWith('M:')?'https://www.mohito.com/pl/pl/'+u.slice(2):'https://www.lancerto.com/pl/'+u+'.html';
-const shop=u=>u.startsWith('M:')?'Mohito':'Lancerto';
+// Przedrostek adresu mówi, z którego sklepu jest rzecz; bez przedrostka to Lancerto.
+const SHOPS={M:['Mohito','https://www.mohito.com/pl/pl/'],R:['Reserved','https://www.reserved.com/pl/pl/'],C:['Cropp','https://www.cropp.com/pl/pl/']};
+const href=u=>u[1]===':'?SHOPS[u[0]][1]+u.slice(2):'https://www.lancerto.com/pl/'+u+'.html';
+const shop=u=>u[1]===':'?SHOPS[u[0]][0]:'Lancerto';
 
 // ---- ustawienia w tej przeglądarce
 const LS={get:k=>{try{return localStorage.getItem('przymierzalnia_'+k)||''}catch{return ''}},set:(k,v)=>{try{localStorage.setItem('przymierzalnia_'+k,v)}catch{}}};
@@ -177,12 +179,15 @@ const F={wzrost:['Wzrost',140,220],klatka:['Obwód klatki',70,150],pas:['Obwód 
 const FIELDS={m:['wzrost','klatka','pas','kolnierz','stopa'],k:['wzrost','biust','talia','biodra','stopa']};
 const m=k=>{const v=parseFloat(String(M[k]??'').replace(',','.'));return v>=F[k][1]&&v<=F[k][2]?v:null};
 const even=v=>Math.round(v/2)*2;
+const LETTERS=['XS','S','M','L','XL','XXL'],step=(v,a)=>a.filter(x=>v>=x).length,letter=(from,n)=>LETTERS[Math.min(5,LETTERS.indexOf(from)+n)];
 function sizeK(t){
  if(t==='bag')return '';
  const b=m('biust'),w=m('talia'),h=m('biodra'),f=m('stopa'),need=a=>a.filter(k=>!m(k)).slice(0,1);
  if(t==='shoes')return f?String(Math.round((f+1.5)*1.5)):['stopa'];
  const by=(v,s)=>36+(v-s)/2,cl=v=>Math.max(32,Math.min(52,even(v)));
  if(['trousers','jeans'].includes(t))return w&&h?String(cl(Math.max(by(w,68),by(h,92)))):need(['talia','biodra']);
+ // sweat: rozmiary literowe dołu z tabeli Reserved (talia, biodra)
+ if(t==='sweat')return w&&h?letter('XS',Math.max(step(w,[66,70,75,81,87]),step(h,[92,96,101,107,116]))):need(['talia','biodra']);
  if(t==='dress')return b&&w&&h?String(cl(Math.max(by(b,84),by(w,68),by(h,92)))):need(['biust','talia','biodra']);
  if(!b)return ['biust'];
  const s=cl(by(b,84));return t==='knit'?(s<36?'XS':s<38?'S':s<40?'M':s<42?'L':s<46?'XL':'XXL'):String(s);
@@ -193,6 +198,10 @@ function sizeM(t){
  if(t==='jacket')return c?even(c/2)+(h?', wzrost '+Math.round(h/6)*6:''):['klatka'];
  if(t==='shirt'&&s)return 'kołnierzyk '+Math.round(s+1);
  if(['shirt','knit'].includes(t))return c?(c<96?'S':c<104?'M':c<112?'L':c<120?'XL':'XXL'):['klatka'];
+ // tee i sweat: tabela Reserved (klatka, pas); waist: spodnie Cropp z rozmiarem w calach
+ if(t==='tee')return c?letter('S',step(c,[97,102,107,113])):['klatka'];
+ if(t==='sweat')return w?letter('S',step(w,[85,90,95,101])):['pas'];
+ if(t==='waist')return w?String(even(w/2.54)):['pas'];
  if(t==='jeans')return w?'W'+Math.round(w/2.54)+(h?' L'+(h<=175?30:h<=184?32:34):''):['pas'];
  if(t==='trousers')return w?String(even(w/2+6)):['pas'];
  if(t==='belt')return w?Math.round(w/5)*5+5+' cm':['pas'];
@@ -212,7 +221,7 @@ function bar(){
  return '<p><b>Wszystkie zdjęcia gotowe.</b> Dotknij stylizacji, żeby zobaczyć ceny i linki do sklepu.</p>';
 }
 const V={
- start:()=>`<div class="hero"><div><h1>Zobacz się w ubraniach, zanim je kupisz</h1><p class="soft">Dodaj kilka swoich zdjęć, a AI pokaże Cię od razu w 12 stylizacjach. Pod każdym zdjęciem znajdziesz ceny i linki do sklepu.</p></div><div class="trio">${['d-camel','klasyka','d-plisa'].map(i=>`<img src="img/${i}-model.jpg" alt="Stylizacja: ${LOOKS.find(l=>l.id===i).name}">`).join('')}</div></div><div class="dock">${ready()?'<a class="main" href="#stylizacje">Moje stylizacje</a><a class="second" href="#zdjecia">Zmień zdjęcia</a>':on?'<a class="main" href="#zdjecia">Dodaj swoje zdjęcia</a>':'<a class="main" href="#stylizacje">Obejrzyj stylizacje</a>'}</div>`,
+ start:()=>`<div class="hero"><div><h1>Zobacz się w ubraniach, zanim je kupisz</h1><p class="soft">Dodaj kilka swoich zdjęć, a AI pokaże Cię od razu w ${LOOKS.length/2} stylizacjach. Pod każdym zdjęciem znajdziesz ceny i linki do sklepu.</p></div><div class="trio">${['d-camel','klasyka','d-plisa'].map(i=>`<img src="img/${i}-model.jpg" alt="Stylizacja: ${LOOKS.find(l=>l.id===i).name}">`).join('')}</div></div><div class="dock">${ready()?'<a class="main" href="#stylizacje">Moje stylizacje</a><a class="second" href="#zdjecia">Zmień zdjęcia</a>':on?'<a class="main" href="#zdjecia">Dodaj swoje zdjęcia</a>':'<a class="main" href="#stylizacje">Obejrzyj stylizacje</a>'}</div>`,
  zdjecia:()=>head('Twoje zdjęcia',ready()?'stylizacje':'start',false)+`<h1>Pokaż, jak wyglądasz</h1><p class="soft">Od 3 do 8 zdjęć, na których jesteś tylko Ty. Dobre światło, bez okularów przeciwsłonecznych i czapki.</p>
  <ul class="need"><li class="${n('twarz')>=2?'ok':''}"><b>Twarz ${n('twarz')} z 2</b><small>z przodu i lekko z boku</small></li><li class="${n('sylwetka')>=1?'ok':''}"><b>Sylwetka ${n('sylwetka')} z 1</b><small>od głowy do butów</small></li></ul>
  <div class="shots">${P.map((p,i)=>`<div class="shot"><img src="${p.url}" alt="Zdjęcie ${i+1}">${p.warn?`<em>${p.warn}</em>`:''}<button class="x" data-del="${i}" aria-label="Usuń zdjęcie ${i+1}"><i>×</i></button><button class="kind" data-kind="${i}" aria-label="Zmień rodzaj zdjęcia ${i+1}, teraz ${p.kind}" style="width:100%">${p.kind==='twarz'?'Twarz':'Sylwetka'} ⇄</button></div>`).join('')}${P.length<8?`<label class="shot add"><span>+<br>Dodaj zdjęcia</span><input id="pliki" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>`:''}</div>
@@ -224,7 +233,7 @@ const V={
  <div class="dock"><button class="main" id="dalej" data-all ${ready()&&on?'':'disabled'}>${dalej()}</button></div>`,
  wymiary:()=>head('Wymiary','zdjecia')+`<h1>Jaki rozmiar nosisz?</h1><p class="soft">Z tego liczę orientacyjny rozmiar każdej rzeczy. Możesz to pominąć.</p><div class="seg" role="group" aria-label="Rozmiarówka"><button data-sex="k" aria-pressed="${sex!=='m'}">Damska</button><button data-sex="m" aria-pressed="${sex==='m'}">Męska</button></div><div class="fields">${FIELDS[sex||'k'].map(k=>`<label class="f">${F[k][0]}<span><input data-m="${k}" inputmode="decimal" autocomplete="off">cm</span></label>`).join('')}</div><p class="err" role="status" style="margin-top:12px"></p><div class="dock"><button class="main" data-back>Gotowe</button></div>`,
  stylizacje:()=>head('Stylizacje','start')+`<h1>${on?'Twoje stylizacje':'Stylizacje'}</h1><div class="seg" role="group" aria-label="Galeria"><button data-sex="k" aria-pressed="${sex==='k'}">Damskie</button><button data-sex="m" aria-pressed="${sex==='m'}">Męskie</button></div><div class="tags" role="group" aria-label="Okazja">${TAGS.map(t=>`<button data-tag="${t[0]}" aria-pressed="${t[0]===tag}">${t[1]}</button>`).join('')}</div><div class="note" id="stan" role="status">${bar()}</div><div class="grid">${LOOKS.filter(l=>l.sex===(sex||'k')&&(!tag||l.tag===tag)).map(card).join('')}</div>`,
- look:l=>{const s=sum(l),r=sum(l,4),me=R[l.id],run=RUN[l.id],i0=LOOKS.indexOf(l),shops=[...new Set(l.items.map(i=>shop(i[5])))].join(' i ');
+ look:l=>{const s=sum(l),r=sum(l,4),me=R[l.id],run=RUN[l.id],i0=LOOKS.indexOf(l),shops=[...new Set(l.items.map(i=>shop(i[5])))].join(', ');
  const act=run?'<p class="soft">Możesz w tym czasie oglądać inne stylizacje. Nie zamykaj tylko strony.</p>':Q.includes(l)?'<p class="soft">To zdjęcie czeka w kolejce i zaraz powstanie.</p>':me?`<div class="row"><a class="shop" href="${me.url}" download="ja-${l.id}.jpg">Pobierz zdjęcie</a><button class="shop" data-make>Zrób jeszcze raz</button></div>`:!on?'<p class="soft">'+OFF+'</p>':ready()?'<button class="main" data-make>Zobacz siebie w tych ubraniach</button>':'<a class="main" href="#zdjecia">Dodaj zdjęcia i zobacz siebie</a>';
  return head(l.name,'stylizacje')+`<div class="one"><div class="pic"><img id="foto" src="${me?me.url:`img/${l.id}-model.jpg`}" width="782" height="1172" alt="${me?'Ty':'Model AI'} w stylizacji ${l.name}">${run?`<div class="wait" role="status"><i></i><span>Tworzę Twoje zdjęcie<br>zwykle do minuty</span><span data-sec="${l.id}">0 s</span></div>`:me?'<div class="flip" role="group" aria-label="Kto na zdjęciu"><button data-who="ty" aria-pressed="true">Ty</button><button data-who="model" aria-pressed="false">Model</button></div>':''}</div>
  <div class="act">${act}${FAIL[l.id]?`<p class="err" role="alert">${esc(FAIL[l.id])}</p>`:''}</div>
