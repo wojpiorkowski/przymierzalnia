@@ -1,6 +1,6 @@
 # Przymierzalnia na zdjęciach
 
-Prototyp: gość dodaje kilka swoich zdjęć, wybiera stylizację i dostaje zdjęcie siebie w tych ubraniach, z cenami i linkami do sklepów.
+Prototyp: gość dodaje kilka swoich zdjęć i wybiera galerię, a strona od razu tworzy jego zdjęcia we wszystkich 12 stylizacjach, z cenami i linkami do sklepów (ok. 0,70 USD za galerię, 3 zdjęcia naraz).
 Strona jest w całości statyczna (GitHub Pages), bez serwera i bez budowania.
 
 - `index.html`: cała aplikacja. Zdjęcia wysyła prosto z przeglądarki do Gemini API (model `gemini-nano-banana-3`, 2:3, 2K).
