@@ -5,15 +5,14 @@ const STRONA='https://wojpiorkowski.github.io';
 const API='https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent';
 const MAX=9e6;
 // Opisy ubrań (opisy.json) i polecenie dla AI (polecenie.txt) są na stronie, więc ich zmiana nie wymaga wdrażania serwera.
-// W poleceniu po linii --- jest dopisek dla przycisku „Popraw sylwetkę” (parametr wezej).
-let LOOKS=null,TEKST=[],kiedy=0;
+let LOOKS=null,TEKST='',kiedy=0;
 async function wczytaj(baza){
  if(LOOKS&&Date.now()-kiedy<300000)return;
  const [o,t]=await Promise.all(['opisy.json','polecenie.txt'].map(p=>fetch(baza+'/przymierzalnia/'+p)));
- if(o.ok&&t.ok){LOOKS=await o.json();TEKST=(await t.text()).split('\n---\n');kiedy=Date.now()}
+ if(o.ok&&t.ok){LOOKS=await o.json();TEKST=await t.text();kiedy=Date.now()}
 }
 const SCENE={praca:'a bright, neutral modern office interior',wieczor:'an elegant, softly lit restaurant interior in the evening',chlodno:'a quiet city street with bare trees on an overcast day',luz:'a bright, cosy living room with daylight'};
-const prompt=([tag,en],k,wezej)=>(TEKST[0]+(wezej?'\n'+TEKST[1]:'')).replaceAll('{ile}',k).replace('{ubrania}',en).replace('{miejsce}',SCENE[tag]);
+const prompt=([tag,en],k)=>TEKST.replaceAll('{ile}',k).replace('{ubrania}',en).replace('{miejsce}',SCENE[tag]);
 
 const dzis=()=>new Date().toLocaleDateString('sv',{timeZone:'Europe/Warsaw'});
 const hex=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -49,7 +48,7 @@ export default {async fetch(req,env){
  if(!await take(env.DB,all,+env.LIMIT_DZIEN||110)){await back(env.DB,one);return say(403,{blad:'limit_dzien'})}
 
  const img=x=>'{"inlineData":{"mimeType":"image/jpeg","data":"'+x+'"}}';
- const send='{"contents":[{"role":"user","parts":['+[JSON.stringify({text:prompt(look,foto.length,url.searchParams.has('wezej'))}),...foto.map(img),img(s)].join(',')+']}],"generationConfig":{"responseModalities":["TEXT","IMAGE"],"imageConfig":{"aspectRatio":"2:3","imageSize":"2K"}}}';
+ const send='{"contents":[{"role":"user","parts":['+[JSON.stringify({text:prompt(look,foto.length)}),...foto.map(img),img(s)].join(',')+']}],"generationConfig":{"responseModalities":["TEXT","IMAGE"],"imageConfig":{"aspectRatio":"2:3","imageSize":"1K"}}}';
  let r;
  try{r=await fetch(env.API||API,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':env.GOOGLE_KEY},body:send})}
  catch{await back(env.DB,one,all);return say(502,{blad:'google'})}

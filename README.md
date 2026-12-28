@@ -4,7 +4,7 @@ Prototyp: gość dodaje kilka swoich zdjęć i wybiera galerię, a strona od raz
 Strona jest statyczna (GitHub Pages), bez budowania. Klucz Google i limity trzyma mały serwer na Cloudflare Workers.
 
 - `index.html`: cała aplikacja. Zdjęcia wysyła do serwera (adres w stałej `SERWER`).
-- `serwer/worker.js`: serwer. Dokłada tablicę ubrań i opis, woła Gemini API (`gemini-nano-banana-3`, 2:3, 2K) i odsyła wynik. 
+- `serwer/worker.js`: serwer. Dokłada tablicę ubrań i opis, woła Gemini API (`gemini-nano-banana-3`, 2:3, 1K) i odsyła wynik. 
 - `opisy.json`: opisy ubrań dla serwera. Po zmianie w `stylizacje.js` uruchom `node serwer/opisy.cjs`; serwera nie trzeba wdrażać ponownie.
 - `polecenie.txt`: polecenie dla AI (wierność twarzy i sylwetki). Zmiana działa po około 5 minutach od publikacji, bez wdrażania serwera.
 - `stylizacje.js`: 22 damskie i 22 męskie stylizacji: rzeczy, ceny, adresy i opis dla generatora.
