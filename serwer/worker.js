@@ -4,16 +4,15 @@
 const STRONA='https://wojpiorkowski.github.io';
 const API='https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent';
 const MAX=9e6;
-// Opisy ubrań są w opisy.json na stronie, więc nowe stylizacje nie wymagają zmian tutaj.
-let LOOKS=null,kiedy=0;
-async function looks(baza){
- if(!LOOKS||Date.now()-kiedy>300000){const r=await fetch(baza+'/przymierzalnia/opisy.json');if(r.ok){LOOKS=await r.json();kiedy=Date.now()}}
- return LOOKS||{};
+// Opisy ubrań (opisy.json) i polecenie dla AI (polecenie.txt) są na stronie, więc ich zmiana nie wymaga wdrażania serwera.
+let LOOKS=null,TEKST='',kiedy=0;
+async function wczytaj(baza){
+ if(LOOKS&&Date.now()-kiedy<300000)return;
+ const [o,t]=await Promise.all(['opisy.json','polecenie.txt'].map(p=>fetch(baza+'/przymierzalnia/'+p)));
+ if(o.ok&&t.ok){LOOKS=await o.json();TEKST=await t.text();kiedy=Date.now()}
 }
 const SCENE={praca:'a bright, neutral modern office interior',wieczor:'an elegant, softly lit restaurant interior in the evening',chlodno:'a quiet city street with bare trees on an overcast day',luz:'a bright, cosy living room with daylight'};
-const prompt=([tag,en],k)=>`Create one photorealistic full-length photo of the adult person shown in the first ${k} reference images. All ${k} images show the same person. Keep the identity exactly: the same face, facial features, hair colour and hairstyle, facial hair, glasses if worn, skin tone, age, body shape and proportions. Do not beautify, slim down or make younger.
-The last reference image is a product board that shows garments only. Dress the person in exactly these garments, copying colour, fabric, cut, collar, buttons and shoe model precisely: ${en}. Ignore any people, hands or other clothes visible on the board, and ignore the clothes in the personal photos.
-Standing relaxed, facing the camera, natural expression, whole body from head to shoes visible with a little space above the head and below the shoes. Setting: ${SCENE[tag]}, slightly out of focus. Natural light, 50mm lens, realistic fabric and skin. One person only, no text, no logos, no watermark.`;
+const prompt=([tag,en],k)=>TEKST.replaceAll('{ile}',k).replace('{ubrania}',en).replace('{miejsce}',SCENE[tag]);
 
 const dzis=()=>new Date().toLocaleDateString('sv',{timeZone:'Europe/Warsaw'});
 const hex=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -28,7 +27,9 @@ export default {async fetch(req,env){
  if(url.pathname==='/stan')return say(200,{on:!!env.GOOGLE_KEY});
  if(url.pathname!=='/zdjecie'||req.method!=='POST')return say(404,{blad:'adres'});
  if(!env.GOOGLE_KEY)return say(503,{blad:'klucz'});
- const L=await looks(env.STRONA||STRONA),id=url.searchParams.get('look'),look=Object.hasOwn(L,id)&&L[id];
+ await wczytaj(env.STRONA||STRONA);
+ if(!LOOKS)return say(502,{blad:'opisy'});
+ const id=url.searchParams.get('look'),look=Object.hasOwn(LOOKS,id)&&LOOKS[id];
  if(!look)return say(400,{blad:'stylizacja'});
  if(+(req.headers.get('Content-Length')||0)>MAX)return say(413,{blad:'rozmiar'});
  // Treść: zdjęcia JPEG w base64, każde w osobnej linii. Bez JSON-a, żeby zmieścić się w darmowym czasie procesora.

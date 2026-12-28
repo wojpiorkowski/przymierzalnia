@@ -208,6 +208,7 @@ function sizeM(t){
  return f?String(Math.round((f+1.5)*1.5)):['stopa'];
 }
 const sizeText=(l,t)=>{const s=(l.sex==='k'?sizeK:sizeM)(t);return s===''?'':Array.isArray(s)?`<a href="#wymiary">Podaj: ${F[s[0]][0].toLowerCase()}</a>`:`<span class="size">Rozmiar ok. ${s}</span>`};
+const sizesLink=(s=sex)=>{const f=FIELDS[s||'k'],k=f.filter(m).length;return `<a class="second" href="#wymiary" style="margin:0 0 18px">${k?`Zmień moje wymiary (${k} z ${f.length})`:'Podaj swoje wymiary'}</a>`};
 
 // ---- ekrany
 const dalej=()=>!on?'Generator jest chwilowo wyłączony':!enough()?'Dodaj 2 zdjęcia twarzy i 1 sylwetki':!sex?'Wybierz stylizacje':!agree?'Zaznacz zgodę':missing().length?`Stwórz moje zdjęcia (${missing().length})`:'Pokaż moje stylizacje';
@@ -223,26 +224,27 @@ function bar(){
 const V={
  start:()=>`<div class="hero"><div><h1>Zobacz się w ubraniach, zanim je kupisz</h1><p class="soft">Dodaj kilka swoich zdjęć, a AI pokaże Cię od razu w ${LOOKS.length/2} stylizacjach. Pod każdym zdjęciem znajdziesz ceny i linki do sklepu.</p></div><div class="trio">${['d-camel','klasyka','d-plisa'].map(i=>`<img src="img/${i}-model.jpg" alt="Stylizacja: ${LOOKS.find(l=>l.id===i).name}">`).join('')}</div></div><div class="dock">${ready()?'<a class="main" href="#stylizacje">Moje stylizacje</a><a class="second" href="#zdjecia">Zmień zdjęcia</a>':on?'<a class="main" href="#zdjecia">Dodaj swoje zdjęcia</a>':'<a class="main" href="#stylizacje">Obejrzyj stylizacje</a>'}</div>`,
  zdjecia:()=>head('Twoje zdjęcia',ready()?'stylizacje':'start',false)+`<h1>Pokaż, jak wyglądasz</h1><p class="soft">Od 3 do 8 zdjęć, na których jesteś tylko Ty. Dobre światło, bez okularów przeciwsłonecznych i czapki.</p>
- <ul class="need"><li class="${n('twarz')>=2?'ok':''}"><b>Twarz ${n('twarz')} z 2</b><small>z przodu i lekko z boku</small></li><li class="${n('sylwetka')>=1?'ok':''}"><b>Sylwetka ${n('sylwetka')} z 1</b><small>od głowy do butów</small></li></ul>
+ <ul class="need"><li class="${n('twarz')>=2?'ok':''}"><b>Twarz ${n('twarz')} z 2</b><small>z przodu i lekko z boku</small></li><li class="${n('sylwetka')>=1?'ok':''}"><b>Sylwetka ${n('sylwetka')} z 1</b><small>od głowy do butów, w dopasowanym ubraniu</small></li></ul>
  <div class="shots">${P.map((p,i)=>`<div class="shot"><img src="${p.url}" alt="Zdjęcie ${i+1}">${p.warn?`<em>${p.warn}</em>`:''}<button class="x" data-del="${i}" aria-label="Usuń zdjęcie ${i+1}"><i>×</i></button><button class="kind" data-kind="${i}" aria-label="Zmień rodzaj zdjęcia ${i+1}, teraz ${p.kind}" style="width:100%">${p.kind==='twarz'?'Twarz':'Sylwetka'} ⇄</button></div>`).join('')}${P.length<8?`<label class="shot add"><span>+<br>Dodaj zdjęcia</span><input id="pliki" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>`:''}</div>
- <p class="err" role="status" style="margin-top:10px"></p><small>Dotknij napisu na zdjęciu, aby zmienić „Twarz” na „Sylwetka”.</small>
+ <p class="err" role="status" style="margin-top:10px"></p><small>Dotknij napisu na zdjęciu, aby zmienić „Twarz” na „Sylwetka”. Zdjęcie sylwetki zrobione z kilku kroków, na wysokości pasa, najwierniej oddaje figurę. Selfie z bliska poszerza twarz i ciało.</small>
  <h2>Które stylizacje?</h2><div class="seg" role="group" aria-label="Galeria"><button data-sex="k" aria-pressed="${sex==='k'}">Damskie</button><button data-sex="m" aria-pressed="${sex==='m'}">Męskie</button></div>
+ <div style="margin-top:18px">${sizesLink()}</div>
  <label class="check"><input type="checkbox" id="zgoda" ${agree?'checked':''}><span>Mam co najmniej 18 lat i to są moje zdjęcia. Zgadzam się, aby strona wysłała je przez swój serwer do Google w celu stworzenia moich zdjęć w ubraniach.</span></label>
  <p><small>Zdjęcia i wyniki są zapisane tylko w tej przeglądarce. Wysyłamy je dopiero po dotknięciu przycisku na dole, a nasz serwer ich nie zapisuje.</small></p>
  ${P.length||Object.keys(R).length?'<button class="second" data-wipe style="margin:0">Usuń z tej przeglądarki moje zdjęcia i wyniki</button>':''}
  <div class="dock"><button class="main" id="dalej" data-all ${ready()&&on?'':'disabled'}>${dalej()}</button></div>`,
- wymiary:()=>head('Wymiary','zdjecia')+`<h1>Jaki rozmiar nosisz?</h1><p class="soft">Z tego liczę orientacyjny rozmiar każdej rzeczy. Możesz to pominąć.</p><div class="seg" role="group" aria-label="Rozmiarówka"><button data-sex="k" aria-pressed="${sex!=='m'}">Damska</button><button data-sex="m" aria-pressed="${sex==='m'}">Męska</button></div><div class="fields">${FIELDS[sex||'k'].map(k=>`<label class="f">${F[k][0]}<span><input data-m="${k}" inputmode="decimal" autocomplete="off">cm</span></label>`).join('')}</div><p class="err" role="status" style="margin-top:12px"></p><div class="dock"><button class="main" data-back>Gotowe</button></div>`,
- stylizacje:()=>head('Stylizacje','start')+`<h1>${on?'Twoje stylizacje':'Stylizacje'}</h1><div class="seg" role="group" aria-label="Galeria"><button data-sex="k" aria-pressed="${sex==='k'}">Damskie</button><button data-sex="m" aria-pressed="${sex==='m'}">Męskie</button></div><div class="tags" role="group" aria-label="Okazja">${TAGS.map(t=>`<button data-tag="${t[0]}" aria-pressed="${t[0]===tag}">${t[1]}</button>`).join('')}</div><div class="note" id="stan" role="status">${bar()}</div><div class="grid">${LOOKS.filter(l=>l.sex===(sex||'k')&&(!tag||l.tag===tag)).map(card).join('')}</div>`,
+ wymiary:()=>head('Moje wymiary',from||'stylizacje')+`<h1>Twoje wymiary</h1><p class="soft">Z tego liczę orientacyjny rozmiar każdej rzeczy. Zmiany zapisują się same, możesz wrócić tu w każdej chwili.</p><div class="seg" role="group" aria-label="Rozmiarówka"><button data-body="k" aria-pressed="${body==='k'}">Damska</button><button data-body="m" aria-pressed="${body==='m'}">Męska</button></div><div class="fields">${FIELDS[body].map(k=>`<label class="f">${F[k][0]}<span><input data-m="${k}" inputmode="decimal" autocomplete="off">cm</span></label>`).join('')}</div><p class="err" role="status" style="margin-top:12px"></p><div class="dock"><button class="main" data-back>Gotowe</button></div>`,
+ stylizacje:()=>head('Stylizacje','start')+`<h1>${on?'Twoje stylizacje':'Stylizacje'}</h1><div class="seg" role="group" aria-label="Galeria"><button data-sex="k" aria-pressed="${sex==='k'}">Damskie</button><button data-sex="m" aria-pressed="${sex==='m'}">Męskie</button></div><div class="tags" role="group" aria-label="Okazja">${TAGS.map(t=>`<button data-tag="${t[0]}" aria-pressed="${t[0]===tag}">${t[1]}</button>`).join('')}</div><div class="note" id="stan" role="status">${bar()}</div>${sizesLink()}<div class="grid">${LOOKS.filter(l=>l.sex===(sex||'k')&&(!tag||l.tag===tag)).map(card).join('')}</div>`,
  look:l=>{const s=sum(l),r=sum(l,4),me=R[l.id],run=RUN[l.id],i0=LOOKS.indexOf(l),shops=[...new Set(l.items.map(i=>shop(i[5])))].join(', ');
  const act=run?'<p class="soft">Możesz w tym czasie oglądać inne stylizacje. Nie zamykaj tylko strony.</p>':Q.includes(l)?'<p class="soft">To zdjęcie czeka w kolejce i zaraz powstanie.</p>':me?`<div class="row"><a class="shop" href="${me.url}" download="ja-${l.id}.jpg">Pobierz zdjęcie</a><button class="shop" data-make>Zrób jeszcze raz</button></div>`:!on?'<p class="soft">'+OFF+'</p>':ready()?'<button class="main" data-make>Zobacz siebie w tych ubraniach</button>':'<a class="main" href="#zdjecia">Dodaj zdjęcia i zobacz siebie</a>';
  return head(l.name,'stylizacje')+`<div class="one"><div class="pic"><img id="foto" src="${me?me.url:`img/${l.id}-model.jpg`}" width="782" height="1172" alt="${me?'Ty':'Model AI'} w stylizacji ${l.name}">${run?`<div class="wait" role="status"><i></i><span>Tworzę Twoje zdjęcie<br>zwykle do minuty</span><span data-sec="${l.id}">0 s</span></div>`:me?'<div class="flip" role="group" aria-label="Kto na zdjęciu"><button data-who="ty" aria-pressed="true">Ty</button><button data-who="model" aria-pressed="false">Model</button></div>':''}</div>
  <div class="act">${act}${FAIL[l.id]?`<p class="err" role="alert">${esc(FAIL[l.id])}</p>`:''}</div>
- <h2>Ubrania z tego zdjęcia</h2>${l.items.map((i,n)=>`<div class="item"><i style="background-position:${n*20}% ${i0*100/(LOOKS.length-1)}%"></i><div><b>${i[1]}</b><small>${i[2]}, ${shop(i[5])}</small><div><strong>${zl(i[3])}</strong>${i[4]?` <s aria-label="cena regularna ${zl(i[4])}">${zl(i[4])}</s>`:''}</div><small>${sizeText(l,i[0])}${i[6]?`<br><em>Ostatnie rozmiary: ${i[6]}</em>`:''}</small></div><a class="shop" href="${href(i[5])}" target="_blank" rel="noopener" aria-label="Otwórz w sklepie: ${i[1]}">Do sklepu</a></div>`).join('')}
+ <h2>Ubrania z tego zdjęcia</h2>${sizesLink(l.sex)}${l.items.map((i,n)=>`<div class="item"><i style="background-position:${n*20}% ${i0*100/(LOOKS.length-1)}%"></i><div><b>${i[1]}</b><small>${i[2]}, ${shop(i[5])}</small><div><strong>${zl(i[3])}</strong>${i[4]?` <s aria-label="cena regularna ${zl(i[4])}">${zl(i[4])}</s>`:''}</div><small>${sizeText(l,i[0])}${i[6]?`<br><em>Ostatnie rozmiary: ${i[6]}</em>`:''}</small></div><a class="shop" href="${href(i[5])}" target="_blank" rel="noopener" aria-label="Otwórz w sklepie: ${i[1]}">Do sklepu</a></div>`).join('')}
  <div class="sum"><b>Cała stylizacja</b><span>${r>s?`<s aria-label="cena regularna ${zl(r)}">${zl(r)}</s> `:''}<strong>${zl(s)}</strong></span></div>
  <p><small>Ceny z 25.12.2026 (${shops}), mogły się zmienić. Zdjęcia osób tworzy AI, więc szczegóły ubrań i dopasowanie mogą się różnić. Rozmiar jest orientacyjny, sprawdź tabelę w sklepie.</small></p></div>
  <a class="second" href="#stylizacje">Wybierz inną stylizację</a>`}};
 const app=el('app'),route=()=>location.hash.slice(1)||'start';
-let from='',loaded=false;
+let from='',body=sex||'k',loaded=false;
 fetch(SERWER+'/stan').then(r=>r.json()).then(j=>on=!!j.on,()=>on=false).then(()=>{if(!on)draw()});
 function draw(){
  // Nowa osoba najpierw wgrywa zdjęcia.
@@ -252,14 +254,15 @@ function draw(){
  const e=app.querySelector('.err:not([id]):not([role=alert])');if(e)e.textContent=err;
  app.querySelectorAll('[data-m]').forEach(i=>i.value=M[i.dataset.m]??'');
 }
-addEventListener('hashchange',()=>{dropKey();err='';const h=route();if(LOOKS.some(l=>l.id===h))from=h;draw();scrollTo(0,0)});
-if(LOOKS.some(l=>l.id===route())){from=route();sex=LOOKS.find(l=>l.id===from).sex}
+addEventListener('hashchange',e=>{dropKey();err='';if(route()==='wymiary'){from=new URL(e.oldURL).hash.slice(1);body=(LOOKS.find(l=>l.id===from)||{}).sex||sex||'k'}draw();scrollTo(0,0)});
+{const l=LOOKS.find(l=>l.id===route());if(l)sex=l.sex}
 const setSex=s=>{sex=s;LS.set('plec',s)};
 app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.go)location.hash=d.go;
  if(d.back!==undefined)location.hash=from||'stylizacje';
  if(d.all!==undefined){if(!ready()||!on)return;makeAll();if(route()==='stylizacje')draw();else location.hash='stylizacje'}
  if(d.sex){setSex(d.sex);draw();app.querySelector(`[data-sex="${sex}"]`).focus()}
+ if(d.body){body=d.body;draw();app.querySelector(`[data-body="${body}"]`).focus()}
  if(d.tag!==undefined){tag=d.tag;draw();app.querySelector(`[data-tag="${tag}"]`).focus()}
  if(d.make!==undefined&&!RUN[route()])make(LOOKS.find(l=>l.id===route()));
  if(d.who){const id=route(),f=el('foto');f.src=d.who==='ty'?R[id].url:`img/${id}-model.jpg`;f.alt=d.who==='ty'?'Ty':'Model AI';app.querySelectorAll('[data-who]').forEach(x=>x.setAttribute('aria-pressed',x===b))}
@@ -269,7 +272,7 @@ app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)
 });
 app.addEventListener('change',e=>{if(e.target.id==='pliki')take([...e.target.files]);if(e.target.id==='zgoda'){agree=e.target.checked;LS.set('zgoda',agree?'1':'');const b=el('dalej');b.disabled=!(ready()&&on);b.textContent=dalej()}});
 app.addEventListener('input',e=>{const k=e.target.dataset.m;if(!k)return;M[k]=e.target.value;LS.set('wymiary',JSON.stringify(M));
- const bad=FIELDS[sex||'k'].find(f=>String(M[f]??'').trim()&&m(f)===null);app.querySelector('.err').textContent=bad?`${F[bad][0]}: wpisz liczbę od ${F[bad][1]} do ${F[bad][2]} cm.`:''});
+ const bad=FIELDS[body].find(f=>String(M[f]??'').trim()&&m(f)===null);app.querySelector('.err').textContent=bad?`${F[bad][0]}: wpisz liczbę od ${F[bad][1]} do ${F[bad][2]} cm.`:''});
 addEventListener('beforeunload',e=>{if(Object.keys(RUN).length||Q.length)e.preventDefault()});
 draw();
 openDb().then(async d=>{db=d;if(!d){loaded=true;draw();return}const a=await all('foto'),w=await all('wynik');for(const p of a)if(!P.some(x=>x.id===p.id))P.push({...p,url:URL.createObjectURL(p.blob)});for(const x of w)if(!R[x.id])R[x.id]={blob:x.blob,url:URL.createObjectURL(x.blob)};loaded=true;if(!app.contains(document.activeElement))draw()});
