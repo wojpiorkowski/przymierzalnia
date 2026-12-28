@@ -138,14 +138,14 @@ function explain(st,j){
  return 'Generator odrzucił zadanie (błąd '+st+'). '+((j&&j.error&&j.error.message)||'').slice(0,160);
 }
 // Zwraca 'ok', 'blad' (to zdjęcie się nie udało) albo 'stop' (dalsze próby nie mają sensu).
-async function make(l,wait=3){
+async function make(l,narrow=false,wait=3){
  if(RUN[l.id])return 'ok';
  let out='ok';
  RUN[l.id]=Date.now();delete FAIL[l.id];show(l);
  const stop=new AbortController(),t=setTimeout(()=>stop.abort(),360000);
  try{
   const body=(await Promise.all(refs().map(p=>b64(p.blob)))).join('\n');
-  const ask=()=>fetch(SERWER+'/zdjecie?look='+l.id,{method:'POST',signal:stop.signal,body});
+  const ask=()=>fetch(SERWER+'/zdjecie?look='+l.id+(narrow?'&wezej=1':''),{method:'POST',signal:stop.signal,body});
   let res=await ask();
   // 429 to limit na minutę: takie próby nie kosztują, więc czekamy i ponawiamy.
   while(res.status===429&&wait-->0){const again=await res.clone().json().catch(()=>null);if(/Skończyły/.test(explain(429,again)))break;await new Promise(z=>setTimeout(z,PAUSE));res=await ask()}
@@ -236,7 +236,7 @@ const V={
  wymiary:()=>head('Moje wymiary',from||'stylizacje')+`<h1>Twoje wymiary</h1><p class="soft">Z tego liczę orientacyjny rozmiar każdej rzeczy. Zmiany zapisują się same, możesz wrócić tu w każdej chwili.</p><div class="seg" role="group" aria-label="Rozmiarówka"><button data-body="k" aria-pressed="${body==='k'}">Damska</button><button data-body="m" aria-pressed="${body==='m'}">Męska</button></div><div class="fields">${FIELDS[body].map(k=>`<label class="f">${F[k][0]}<span><input data-m="${k}" inputmode="decimal" autocomplete="off">cm</span></label>`).join('')}</div><p class="err" role="status" style="margin-top:12px"></p><div class="dock"><button class="main" data-back>Gotowe</button></div>`,
  stylizacje:()=>head('Stylizacje','start')+`<h1>${on?'Twoje stylizacje':'Stylizacje'}</h1><div class="seg" role="group" aria-label="Galeria"><button data-sex="k" aria-pressed="${sex==='k'}">Damskie</button><button data-sex="m" aria-pressed="${sex==='m'}">Męskie</button></div><div class="tags" role="group" aria-label="Okazja">${TAGS.map(t=>`<button data-tag="${t[0]}" aria-pressed="${t[0]===tag}">${t[1]}</button>`).join('')}</div><div class="note" id="stan" role="status">${bar()}</div>${sizesLink()}<div class="grid">${LOOKS.filter(l=>l.sex===(sex||'k')&&(!tag||l.tag===tag)).map(card).join('')}</div>`,
  look:l=>{const s=sum(l),r=sum(l,4),me=R[l.id],run=RUN[l.id],i0=LOOKS.indexOf(l),shops=[...new Set(l.items.map(i=>shop(i[5])))].join(', ');
- const act=run?'<p class="soft">Możesz w tym czasie oglądać inne stylizacje. Nie zamykaj tylko strony.</p>':Q.includes(l)?'<p class="soft">To zdjęcie czeka w kolejce i zaraz powstanie.</p>':me?`<div class="row"><a class="shop" href="${me.url}" download="ja-${l.id}.jpg">Pobierz zdjęcie</a><button class="shop" data-make>Zrób jeszcze raz</button></div>`:!on?'<p class="soft">'+OFF+'</p>':ready()?'<button class="main" data-make>Zobacz siebie w tych ubraniach</button>':'<a class="main" href="#zdjecia">Dodaj zdjęcia i zobacz siebie</a>';
+ const act=run?'<p class="soft">Możesz w tym czasie oglądać inne stylizacje. Nie zamykaj tylko strony.</p>':Q.includes(l)?'<p class="soft">To zdjęcie czeka w kolejce i zaraz powstanie.</p>':me?`<div class="row"><a class="shop" href="${me.url}" download="ja-${l.id}.jpg">Pobierz zdjęcie</a><button class="shop" data-make>Zrób jeszcze raz</button></div><button class="second" data-make data-narrow style="margin:12px auto 0;display:block">Wyszło za szeroko? Popraw sylwetkę</button>`:!on?'<p class="soft">'+OFF+'</p>':ready()?'<button class="main" data-make>Zobacz siebie w tych ubraniach</button>':'<a class="main" href="#zdjecia">Dodaj zdjęcia i zobacz siebie</a>';
  return head(l.name,'stylizacje')+`<div class="one"><div class="pic"><img id="foto" src="${me?me.url:`img/${l.id}-model.jpg`}" width="782" height="1172" alt="${me?'Ty':'Model AI'} w stylizacji ${l.name}">${run?`<div class="wait" role="status"><i></i><span>Tworzę Twoje zdjęcie<br>zwykle do minuty</span><span data-sec="${l.id}">0 s</span></div>`:me?'<div class="flip" role="group" aria-label="Kto na zdjęciu"><button data-who="ty" aria-pressed="true">Ty</button><button data-who="model" aria-pressed="false">Model</button></div>':''}</div>
  <div class="act">${act}${FAIL[l.id]?`<p class="err" role="alert">${esc(FAIL[l.id])}</p>`:''}</div>
  <h2>Ubrania z tego zdjęcia</h2>${sizesLink(l.sex)}${l.items.map((i,n)=>`<div class="item"><i style="background-position:${n*20}% ${i0*100/(LOOKS.length-1)}%"></i><div><b>${i[1]}</b><small>${i[2]}, ${shop(i[5])}</small><div><strong>${zl(i[3])}</strong>${i[4]?` <s aria-label="cena regularna ${zl(i[4])}">${zl(i[4])}</s>`:''}</div><small>${sizeText(l,i[0])}${i[6]?`<br><em>Ostatnie rozmiary: ${i[6]}</em>`:''}</small></div><a class="shop" href="${href(i[5])}" target="_blank" rel="noopener" aria-label="Otwórz w sklepie: ${i[1]}">Do sklepu</a></div>`).join('')}
@@ -264,7 +264,7 @@ app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)
  if(d.sex){setSex(d.sex);draw();app.querySelector(`[data-sex="${sex}"]`).focus()}
  if(d.body){body=d.body;draw();app.querySelector(`[data-body="${body}"]`).focus()}
  if(d.tag!==undefined){tag=d.tag;draw();app.querySelector(`[data-tag="${tag}"]`).focus()}
- if(d.make!==undefined&&!RUN[route()])make(LOOKS.find(l=>l.id===route()));
+ if(d.make!==undefined&&!RUN[route()])make(LOOKS.find(l=>l.id===route()),d.narrow!==undefined);
  if(d.who){const id=route(),f=el('foto');f.src=d.who==='ty'?R[id].url:`img/${id}-model.jpg`;f.alt=d.who==='ty'?'Ty':'Model AI';app.querySelectorAll('[data-who]').forEach(x=>x.setAttribute('aria-pressed',x===b))}
  if(d.del){const p=P.splice(+d.del,1)[0];del('foto',p.id);URL.revokeObjectURL(p.url);draw()}
  if(d.kind){const p=P[+d.kind];p.kind=p.kind==='twarz'?'sylwetka':'twarz';put('foto',{id:p.id,blob:p.blob,kind:p.kind,warn:p.warn});draw()}
