@@ -1,6 +1,6 @@
 # Przymierzalnia na zdjęciach
 
-Prototyp: gość dodaje kilka swoich zdjęć i wybiera galerię, a strona od razu tworzy jego zdjęcia we wszystkich 22 stylizacjach, z cenami i linkami do sklepów (ok. 1,30 USD za galerię, 3 zdjęcia naraz).
+Prototyp: gość dodaje kilka swoich zdjęć i wybiera galerię, a strona od razu tworzy jego zdjęcia we wszystkich 22 stylizacjach, z cenami i linkami do sklepów (ok. 0,90 USD za galerię, 3 zdjęcia naraz).
 Strona jest statyczna (GitHub Pages), bez budowania. Klucz Google i limity trzyma mały serwer na Cloudflare Workers.
 
 - `index.html`: cała aplikacja. Zdjęcia wysyła do serwera (adres w stałej `SERWER`).
